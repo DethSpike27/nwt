@@ -71,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
       otLabel: "Écritures Hébraïques",
       ntLabel: "Écritures Grecques",
       booksDone: "Livres achevés",
-      projTitle: "Projection de fin",
+      projTitle: "Estimation d'achèvement",
       badgesHeading: "🏆 Succès & Jalons",
       badgesSubtext: "Célébrez vos étapes régulières de méditation",
       notesHeading: "📝 Mes Notes & Versets Clés",
