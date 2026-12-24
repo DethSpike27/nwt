@@ -189,34 +189,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // Toutes les données sont compressées directement dans le lien ou QR Code
   // Zéro panne, zéro serveur tiers, fonctionne à 100% hors-ligne et en ligne
   // =========================================================================
-  // Compactage des identifiants (ex: ["genese-0", "genese-1"] -> tableau compact)
-  function compactProgress(progObj) {
-    if (!progObj) return [];
-    // Stocker uniquement les clés portionId et si la date est standard
-    return Object.keys(progObj).map(k => {
-      const date = progObj[k];
-      return typeof date === 'string' && date ? `${k}|${date}` : k;
-    });
-  }
-
-  function unpackProgress(arr) {
-    const res = {};
-    if (!Array.isArray(arr)) return res;
-    arr.forEach(item => {
-      if (item.includes('|')) {
-        const [k, d] = item.split('|');
-        res[k] = d;
-      } else {
-        res[item] = true;
-      }
-    });
-    return res;
-  }
-
+  // =========================================================================
+  // Synchronisation Directe Sans Dépendance Externe (QR Code & Lien)
+  // Format JSON pur en Base64 standard (sans dépendance d'encodage URI)
+  // =========================================================================
   function generateSyncPayloadString() {
     const payload = {
-      pf: compactProgress(JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}')),
-      pe: compactProgress(JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}')),
+      nwt: 1,
+      pf: JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'),
+      pe: JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'),
       nf: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
       ne: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
       lf: localStorage.getItem('lastReadBook_fr') || '',
@@ -225,10 +206,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const jsonStr = JSON.stringify(payload);
-    if (typeof LZString !== 'undefined') {
-      return 'NWT1:' + LZString.compressToEncodedURIComponent(jsonStr);
-    }
-    return 'NWT0:' + encodeURIComponent(btoa(jsonStr));
+    // Base64 standard sécurisé UTF-8
+    return "NWT:" + btoa(encodeURIComponent(jsonStr).replace(/%([0-9A-F]{2})/g, (match, p1) => {
+      return String.fromCharCode('0x' + p1);
+    }));
   }
 
   function generateSyncUrl() {
@@ -237,38 +218,45 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${baseUrl}#import=${encodedData}`;
   }
 
-  function applyImportData(encoded) {
-    try {
-      let rawData = encoded;
-      if (rawData.includes('#import=')) {
-        rawData = rawData.split('#import=')[1];
-      }
-      rawData = decodeURIComponent(rawData).trim();
+  function applyImportData(rawScanned) {
+    if (!rawScanned) return false;
+    let raw = rawScanned.trim();
 
+    // Si c'est une URL complète qui a été scannée
+    if (raw.includes('#import=')) {
+      raw = raw.split('#import=')[1];
+    }
+
+    try {
       let jsonStr = '';
-      if (rawData.startsWith('NWT1:')) {
-        const payloadStr = rawData.slice(5);
-        jsonStr = LZString.decompressFromEncodedURIComponent(payloadStr);
-      } else if (rawData.startsWith('NWT0:')) {
-        const payloadStr = rawData.slice(5);
-        jsonStr = atob(decodeURIComponent(payloadStr));
+
+      if (raw.startsWith('NWT:')) {
+        const b64 = raw.slice(4);
+        jsonStr = decodeURIComponent(Array.prototype.map.call(atob(b64), (c) => {
+          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+        }).join(''));
+      } else if (raw.startsWith('NWT1:') && typeof LZString !== 'undefined') {
+        jsonStr = LZString.decompressFromEncodedURIComponent(raw.slice(5));
       } else {
-        // Rétrocompatibilité anciens formats
-        if (typeof LZString !== 'undefined') {
-          jsonStr = LZString.decompressFromEncodedURIComponent(rawData);
-        }
-        if (!jsonStr) {
-          jsonStr = atob(decodeURIComponent(rawData));
+        // Essai direct Base64 ou LZString
+        try {
+          jsonStr = decodeURIComponent(Array.prototype.map.call(atob(raw), (c) => {
+            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+          }).join(''));
+        } catch {
+          if (typeof LZString !== 'undefined') {
+            jsonStr = LZString.decompressFromEncodedURIComponent(raw);
+          }
         }
       }
 
       if (!jsonStr) return false;
       const data = JSON.parse(jsonStr);
 
-      if (data) {
-        // Décompacter le nouveau format court
-        if (data.pf) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(unpackProgress(data.pf)));
-        if (data.pe) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(unpackProgress(data.pe)));
+      if (data && (data.pf || data.p_fr || data.nwt)) {
+        // Sauvegarder les données
+        if (data.pf) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(data.pf));
+        if (data.pe) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(data.pe));
         if (data.nf) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.nf));
         if (data.ne) localStorage.setItem('bibleNotes_en', JSON.stringify(data.ne));
         if (data.lf) localStorage.setItem('lastReadBook_fr', data.lf);
@@ -278,7 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
           localStorage.setItem('biblePlanYears', currentPlan);
         }
 
-        // Rétrocompatibilité ancien format
+        // Ancien format rétrocompatible
         if (data.p_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(data.p_fr));
         if (data.p_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(data.p_en));
         if (data.n_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.n_fr));
@@ -295,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return true;
       }
     } catch (err) {
-      console.error("Import error:", err);
+      console.error("Erreur de décodage:", err);
     }
     return false;
   }
@@ -420,6 +408,22 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error("Camera error:", err);
         alert("Impossible d'activer la caméra. Assurez-vous d'avoir accordé l'autorisation caméra dans votre navigateur (ou utilisez le lien magique à copier).");
       });
+    }
+
+    const pasteKeyInput = document.getElementById('input-paste-key');
+    const applyPasteKeyBtn = document.getElementById('btn-apply-paste-key');
+
+    if (applyPasteKeyBtn && pasteKeyInput) {
+      applyPasteKeyBtn.onclick = () => {
+        const val = pasteKeyInput.value.trim();
+        if (!val) return;
+        if (applyImportData(val)) {
+          if (syncModal) syncModal.style.display = 'none';
+          alert("✅ Synchronisation réussie ! Vos données ont été importées.");
+        } else {
+          alert("Clé de synchronisation invalide.");
+        }
+      };
     }
 
     if (tabBtnShow && tabBtnScan) {
