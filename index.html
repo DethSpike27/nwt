@@ -11,10 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <!-- Firebase SDKs pour la synchronisation multi-appareils -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <!-- QR Code Generator CDN (léger et autonome) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 </head>
 <body>
   <div class="app-layout">
@@ -35,12 +33,12 @@
       </div>
 
       <div class="nav-actions">
-        <!-- Sync status & Auth Google -->
-        <span id="sync-label" class="sync-status-label" title="Statut de synchronisation"></span>
-        <button id="auth-btn" class="auth-btn" title="Se connecter avec Google" style="background-color: #1e293b; color: #ffffff; border: 1px solid #334155;">
-          <span class="auth-icon">🔑</span>
-          <span class="auth-text" id="auth-btn-text" style="color: #ffffff;">Connexion</span>
+        <!-- Sync Button (Code / QR Code) -->
+        <button id="sync-modal-btn" class="auth-btn" title="Synchroniser avec un autre appareil" style="background-color: #1e293b; color: #ffffff; border: 1px solid #334155;">
+          <span class="auth-icon">🔄</span>
+          <span class="auth-text" id="sync-btn-text">Sync</span>
         </button>
+        <span id="sync-label" class="sync-status-label" title="Statut de synchronisation"></span>
 
         <!-- Streak pill -->
         <div class="streak-pill" id="header-streak-badge" title="Série de jours consécutifs">
@@ -362,6 +360,47 @@
       </section>
 
     </main>
+
+    <!-- Modal Synchronisation Multi-Appareils (Code & QR Code) -->
+    <div id="sync-modal" class="modal-overlay" style="display: none;">
+      <div class="modal-card sync-dialog">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title">🔄 Synchroniser mes appareils</h3>
+            <span class="modal-subtitle">Sans compte Google ni mot de passe</span>
+          </div>
+          <button id="sync-modal-close-btn" class="modal-close-btn" aria-label="Fermer">✕</button>
+        </div>
+        <div class="modal-body" style="gap: 20px;">
+          <!-- Option 1 : Mon code de synchronisation -->
+          <div class="sync-box">
+            <h4 class="sync-box-title">📱 Appareil 1 : Votre Code Secret</h4>
+            <p class="sync-box-desc">Ce code unique identifie votre progression. Partagez-le avec votre autre appareil.</p>
+            <div class="sync-code-display-row">
+              <span id="my-sync-code" class="sync-code-text">NWT-XXXXXX</span>
+              <button id="btn-copy-sync-code" class="btn-outline-sm" title="Copier le code">Copier</button>
+            </div>
+            <!-- QR Code -->
+            <div class="qrcode-wrapper">
+              <div id="qrcode-container" class="qrcode-box"></div>
+              <span class="qrcode-caption">Scannez ce QR Code avec l'appareil photo de votre smartphone pour synchroniser en 1 seconde !</span>
+            </div>
+          </div>
+
+          <!-- Option 2 : Relier avec un code existant -->
+          <div class="sync-box" style="border-top: 1px solid var(--border-subtle); padding-top: 16px;">
+            <h4 class="sync-box-title">📲 Appareil 2 : Rejoindre avec un code</h4>
+            <p class="sync-box-desc">Vous êtes sur votre deuxième appareil ? Entrez ici le code de votre premier appareil :</p>
+            <div class="sync-join-row">
+              <input type="text" id="input-join-code" class="search-input" placeholder="Ex: NWT-A1B2C3" maxlength="12" style="text-transform: uppercase; font-weight: bold; letter-spacing: 2px;">
+              <button id="btn-join-sync" class="btn-primary" style="white-space: nowrap;">Relier</button>
+            </div>
+          </div>
+
+          <div id="sync-status-msg" class="notification-box" style="display: none;"></div>
+        </div>
+      </div>
+    </div>
 
     <!-- Modal Note / Favori -->
     <div id="note-modal" class="modal-overlay" style="display: none;">

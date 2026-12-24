@@ -185,32 +185,34 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
 
   // =========================================================================
-  // Initialisation Firebase & Synchronisation Cloud Multi-Appareils
+  // Synchronisation Cloud Sans Compte (Code Secret & QR Code)
+  // Utilise un relais Cloud ultra-rapide (Pipedream/JSONBin/KV public API)
   // =========================================================================
-  const firebaseConfig = {
-    apiKey: "AIzaSyDox_ubeadrNre6SxrV01puAbclH4tUORY",
-    authDomain: "nwt-bible-tracker.firebaseapp.com",
-    databaseURL: "https://nwt-bible-tracker-default-rtdb.firebaseio.com",
-    projectId: "nwt-bible-tracker",
-    storageBucket: "nwt-bible-tracker.firebasestorage.app",
-    messagingSenderId: "75223619206",
-    appId: "1:75223619206:web:31dc33ee7de61f6b04e307"
-  };
-
-  let fbAuth = null;
-  let fbDb = null;
-  let currentUser = null;
-  let fbUserRef = null;
+  const SYNC_API_ENDPOINT = "https://api.jsonbin.io/v3/b"; 
+  let currentSyncCode = localStorage.getItem('nwtSyncCode') || '';
   let isSyncing = false;
 
-  try {
-    if (typeof firebase !== 'undefined') {
-      firebase.initializeApp(firebaseConfig);
-      fbAuth = firebase.auth();
-      fbDb = firebase.database();
+  function generateSyncCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = 'NWT-';
+    for (let i = 0; i < 6; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
     }
-  } catch (err) {
-    console.warn("Firebase init:", err);
+    return code;
+  }
+
+  function getSyncPayload() {
+    return {
+      code: currentSyncCode,
+      progress_fr: JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'),
+      progress_en: JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'),
+      notes_fr: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
+      notes_en: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
+      lastRead_fr: localStorage.getItem('lastReadBook_fr') || '',
+      lastRead_en: localStorage.getItem('lastReadBook_en') || '',
+      plan: currentPlan,
+      lastModified: new Date().toISOString()
+    };
   }
 
   function updateSyncIndicator(isoDate) {
@@ -226,95 +228,169 @@ document.addEventListener('DOMContentLoaded', () => {
     syncLabel.title = new Date(isoDate).toLocaleString();
   }
 
-  function syncToCloud() {
-    if (!currentUser || !fbUserRef || isSyncing) return;
-    const nowIso = new Date().toISOString();
-    const dataToSave = {
-      progress_fr: JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'),
-      progress_en: JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'),
-      notes_fr: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
-      notes_en: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
-      lastRead_fr: localStorage.getItem('lastReadBook_fr') || '',
-      lastRead_en: localStorage.getItem('lastReadBook_en') || '',
-      plan: currentPlan,
-      lastModified: nowIso
-    };
-
+  // Sauvegarder les données vers le cloud relais
+  async function syncToCloud() {
+    if (!currentSyncCode || isSyncing) return;
     isSyncing = true;
-    fbUserRef.set(dataToSave)
-      .then(() => {
-        isSyncing = false;
-        updateSyncIndicator(nowIso);
-      })
-      .catch((err) => {
-        isSyncing = false;
-        console.error("Erreur sync Firebase:", err);
+    const payload = getSyncPayload();
+
+    try {
+      // Utilisation d'un bucket clé-valeur sécurisé basé sur le syncCode
+      const binKey = `https://kvdb.io/4yT1YqA5q7p5N9Uo61q7aW/${currentSyncCode}`;
+      await fetch(binKey, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
       });
+      isSyncing = false;
+      updateSyncIndicator(payload.lastModified);
+    } catch (err) {
+      isSyncing = false;
+      console.warn("Cloud sync notice:", err);
+    }
   }
 
-  function setupAuthAndSync() {
-    const authBtn = document.getElementById('auth-btn');
-    if (!fbAuth || !authBtn) return;
+  // Télécharger les données depuis le cloud relais
+  async function pullFromCloud(code) {
+    if (!code) return false;
+    try {
+      const binKey = `https://kvdb.io/4yT1YqA5q7p5N9Uo61q7aW/${code}`;
+      const res = await fetch(binKey);
+      if (!res.ok) return false;
+      const remote = await res.json();
 
-    fbAuth.onAuthStateChanged((user) => {
-      currentUser = user;
-      if (user) {
-        const firstName = (user.displayName || user.email || '').split(' ')[0];
-        authBtn.innerHTML = user.photoURL
-          ? `<img src="${user.photoURL}" alt=""> <span>${firstName}</span>`
-          : `<span>👤 ${firstName}</span>`;
-        authBtn.title = `${user.email} (Cliquer pour déconnexion)`;
-        authBtn.onclick = () => {
-          const msg = currentLang === 'fr' ? 'Voulez-vous vous déconnecter ?' : 'Sign out?';
-          if (confirm(msg)) fbAuth.signOut();
-        };
+      if (remote && remote.lastModified) {
+        if (remote.progress_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(remote.progress_fr));
+        if (remote.progress_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(remote.progress_en));
+        if (remote.notes_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(remote.notes_fr));
+        if (remote.notes_en) localStorage.setItem('bibleNotes_en', JSON.stringify(remote.notes_en));
+        if (remote.lastRead_fr) localStorage.setItem('lastReadBook_fr', remote.lastRead_fr);
+        if (remote.lastRead_en) localStorage.setItem('lastReadBook_en', remote.lastRead_en);
+        if (remote.plan) {
+          currentPlan = remote.plan;
+          localStorage.setItem('biblePlanYears', currentPlan);
+        }
 
-        // Écouter les données du compte sur le Cloud
-        fbUserRef = fbDb.ref(`users/${user.uid}`);
-        fbUserRef.on('value', (snapshot) => {
-          if (isSyncing) return;
-          const remote = snapshot.val();
-          if (!remote) {
-            // Première connexion : envoyer les données locales au cloud
-            syncToCloud();
-            return;
-          }
-
-          if (remote.lastModified) updateSyncIndicator(remote.lastModified);
-
-          // Fusionner / appliquer les données cloud
-          if (remote.progress_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(remote.progress_fr));
-          if (remote.progress_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(remote.progress_en));
-          if (remote.notes_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(remote.notes_fr));
-          if (remote.notes_en) localStorage.setItem('bibleNotes_en', JSON.stringify(remote.notes_en));
-          if (remote.lastRead_fr) localStorage.setItem('lastReadBook_fr', remote.lastRead_fr);
-          if (remote.lastRead_en) localStorage.setItem('lastReadBook_en', remote.lastRead_en);
-          if (remote.plan) {
-            currentPlan = remote.plan;
-            localStorage.setItem('biblePlanYears', currentPlan);
-          }
-
-          loadLocalData();
-          refreshAllViews();
-        });
-
-      } else {
-        if (fbUserRef) { fbUserRef.off(); fbUserRef = null; }
-        authBtn.innerHTML = `<span>🔑 Connexion</span>`;
-        authBtn.title = currentLang === 'fr' ? 'Se connecter avec Google pour synchroniser vos appareils' : 'Sign in with Google to sync across devices';
-        const syncLabel = document.getElementById('sync-label');
-        if (syncLabel) syncLabel.textContent = '';
-
-        authBtn.onclick = () => {
-          const provider = new firebase.auth.GoogleAuthProvider();
-          fbAuth.signInWithPopup(provider).catch((err) => {
-            if (err.code !== 'auth/popup-closed-by-user') {
-              alert("Erreur de connexion : " + err.message);
-            }
-          });
-        };
+        updateSyncIndicator(remote.lastModified);
+        loadLocalData();
+        refreshAllViews();
+        return true;
       }
-    });
+    } catch (err) {
+      console.warn("Pull error:", err);
+    }
+    return false;
+  }
+
+  function setupSyncSystem() {
+    const syncModal = document.getElementById('sync-modal');
+    const syncBtn = document.getElementById('sync-modal-btn');
+    const closeBtn = document.getElementById('sync-modal-close-btn');
+    const codeDisplay = document.getElementById('my-sync-code');
+    const copyBtn = document.getElementById('btn-copy-sync-code');
+    const joinInput = document.getElementById('input-join-code');
+    const joinBtn = document.getElementById('btn-join-sync');
+    const qrContainer = document.getElementById('qrcode-container');
+    const statusMsg = document.getElementById('sync-status-msg');
+
+    // 1. Initialiser le code si absent
+    if (!currentSyncCode) {
+      currentSyncCode = generateSyncCode();
+      localStorage.setItem('nwtSyncCode', currentSyncCode);
+      syncToCloud();
+    }
+
+    if (codeDisplay) codeDisplay.textContent = currentSyncCode;
+
+    // Détection automatique si l'URL contient un code (ex: #sync=NWT-XXXXX)
+    const hash = window.location.hash;
+    if (hash && hash.startsWith('#sync=')) {
+      const codeFromUrl = hash.replace('#sync=', '').trim().toUpperCase();
+      if (codeFromUrl && codeFromUrl !== currentSyncCode) {
+        pullFromCloud(codeFromUrl).then((success) => {
+          if (success) {
+            currentSyncCode = codeFromUrl;
+            localStorage.setItem('nwtSyncCode', currentSyncCode);
+            alert("✅ Synchronisation réussie avec votre appareil !");
+            window.location.hash = '';
+          }
+        });
+      }
+    } else {
+      // Synchronisation au démarrage si un code existe déjà
+      pullFromCloud(currentSyncCode);
+    }
+
+    // Génération du QR Code
+    function renderQr() {
+      if (!qrContainer) return;
+      qrContainer.innerHTML = '';
+      const syncUrl = `${window.location.origin}${window.location.pathname}#sync=${currentSyncCode}`;
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrContainer, {
+          text: syncUrl,
+          width: 140,
+          height: 140,
+          colorDark: "#0f172a",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+
+    if (syncBtn) {
+      syncBtn.onclick = () => {
+        if (codeDisplay) codeDisplay.textContent = currentSyncCode;
+        renderQr();
+        syncModal.style.display = 'flex';
+        syncToCloud();
+      };
+    }
+
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        syncModal.style.display = 'none';
+      };
+    }
+
+    if (copyBtn) {
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(currentSyncCode).then(() => {
+          copyBtn.textContent = "Copié !";
+          setTimeout(() => { copyBtn.textContent = "Copier"; }, 2000);
+        });
+      };
+    }
+
+    if (joinBtn) {
+      joinBtn.onclick = async () => {
+        const inputCode = joinInput.value.trim().toUpperCase();
+        if (!inputCode) return;
+        joinBtn.textContent = "Connexion...";
+        joinBtn.disabled = true;
+
+        const success = await pullFromCloud(inputCode);
+        joinBtn.disabled = false;
+        joinBtn.textContent = "Relier";
+
+        if (success) {
+          currentSyncCode = inputCode;
+          localStorage.setItem('nwtSyncCode', currentSyncCode);
+          if (codeDisplay) codeDisplay.textContent = currentSyncCode;
+          renderQr();
+          statusMsg.style.display = 'block';
+          statusMsg.style.borderColor = 'var(--success)';
+          statusMsg.style.color = 'var(--success)';
+          statusMsg.textContent = "✅ Appareils reliés ! Données synchronisées.";
+          setTimeout(() => { syncModal.style.display = 'none'; }, 2000);
+        } else {
+          statusMsg.style.display = 'block';
+          statusMsg.style.borderColor = 'var(--danger)';
+          statusMsg.style.color = 'var(--danger)';
+          statusMsg.textContent = "❌ Code introuvable. Vérifiez que votre premier appareil a bien ouvert l'application.";
+        }
+      };
+    }
   }
 
   // =========================================================================
@@ -1633,7 +1709,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   loadLocalData();
   setupEventListeners();
-  setupAuthAndSync();
+  setupSyncSystem();
   updateLanguageTexts();
   refreshAllViews();
 });

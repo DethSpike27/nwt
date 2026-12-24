@@ -1540,7 +1540,78 @@ button#auth-btn {
   margin-left: auto;
 }
 
-/* Drawer Sauvegarde */
+/* Styles Modal Synchronisation */
+.sync-dialog {
+  max-width: 480px;
+}
+
+.sync-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sync-box-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.sync-box-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.sync-code-display-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-surface-2);
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius-md);
+  padding: 8px 14px;
+}
+
+.sync-code-text {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--primary);
+}
+
+.qrcode-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 10px;
+  gap: 8px;
+}
+
+.qrcode-box {
+  background: #ffffff;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  display: inline-block;
+}
+
+.qrcode-box img {
+  display: block;
+}
+
+.qrcode-caption {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  text-align: center;
+  max-width: 320px;
+}
+
+.sync-join-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
 .drawer-section {
   display: flex;
   flex-direction: column;
