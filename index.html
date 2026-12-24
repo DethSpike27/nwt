@@ -11,6 +11,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <!-- Firebase SDKs pour la synchronisation multi-appareils -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 </head>
 <body>
   <div class="app-layout">
@@ -31,6 +35,13 @@
       </div>
 
       <div class="nav-actions">
+        <!-- Sync status & Auth Google -->
+        <span id="sync-label" class="sync-status-label" title="Statut de synchronisation"></span>
+        <button id="auth-btn" class="auth-btn" title="Se connecter avec Google">
+          <span class="auth-icon">🔑</span>
+          <span class="auth-text" id="auth-btn-text">Connexion</span>
+        </button>
+
         <!-- Streak pill -->
         <div class="streak-pill" id="header-streak-badge" title="Série de jours consécutifs">
           <span class="streak-flame">🔥</span>

@@ -185,6 +185,139 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
 
   // =========================================================================
+  // Initialisation Firebase & Synchronisation Cloud Multi-Appareils
+  // =========================================================================
+  const firebaseConfig = {
+    apiKey: "AIzaSyDox_ubeadrNre6SxrV01puAbclH4tUORY",
+    authDomain: "nwt-bible-tracker.firebaseapp.com",
+    databaseURL: "https://nwt-bible-tracker-default-rtdb.firebaseio.com",
+    projectId: "nwt-bible-tracker",
+    storageBucket: "nwt-bible-tracker.firebasestorage.app",
+    messagingSenderId: "75223619206",
+    appId: "1:75223619206:web:31dc33ee7de61f6b04e307"
+  };
+
+  let fbAuth = null;
+  let fbDb = null;
+  let currentUser = null;
+  let fbUserRef = null;
+  let isSyncing = false;
+
+  try {
+    if (typeof firebase !== 'undefined') {
+      firebase.initializeApp(firebaseConfig);
+      fbAuth = firebase.auth();
+      fbDb = firebase.database();
+    }
+  } catch (err) {
+    console.warn("Firebase init:", err);
+  }
+
+  function updateSyncIndicator(isoDate) {
+    const syncLabel = document.getElementById('sync-label');
+    if (!syncLabel || !isoDate) return;
+    const diff = Math.floor((Date.now() - new Date(isoDate)) / 86400000);
+    const fr = currentLang === 'fr';
+    let text;
+    if (diff === 0) text = fr ? "☁️ Sync : aujourd'hui" : "☁️ Synced: today";
+    else if (diff === 1) text = fr ? "☁️ Sync : hier" : "☁️ Synced: yesterday";
+    else text = fr ? `☁️ Sync : -${diff}j` : `☁️ Synced: ${diff}d ago`;
+    syncLabel.textContent = text;
+    syncLabel.title = new Date(isoDate).toLocaleString();
+  }
+
+  function syncToCloud() {
+    if (!currentUser || !fbUserRef || isSyncing) return;
+    const nowIso = new Date().toISOString();
+    const dataToSave = {
+      progress_fr: JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'),
+      progress_en: JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'),
+      notes_fr: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
+      notes_en: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
+      lastRead_fr: localStorage.getItem('lastReadBook_fr') || '',
+      lastRead_en: localStorage.getItem('lastReadBook_en') || '',
+      plan: currentPlan,
+      lastModified: nowIso
+    };
+
+    isSyncing = true;
+    fbUserRef.set(dataToSave)
+      .then(() => {
+        isSyncing = false;
+        updateSyncIndicator(nowIso);
+      })
+      .catch((err) => {
+        isSyncing = false;
+        console.error("Erreur sync Firebase:", err);
+      });
+  }
+
+  function setupAuthAndSync() {
+    const authBtn = document.getElementById('auth-btn');
+    if (!fbAuth || !authBtn) return;
+
+    fbAuth.onAuthStateChanged((user) => {
+      currentUser = user;
+      if (user) {
+        const firstName = (user.displayName || user.email || '').split(' ')[0];
+        authBtn.innerHTML = user.photoURL
+          ? `<img src="${user.photoURL}" alt=""> <span>${firstName}</span>`
+          : `<span>👤 ${firstName}</span>`;
+        authBtn.title = `${user.email} (Cliquer pour déconnexion)`;
+        authBtn.onclick = () => {
+          const msg = currentLang === 'fr' ? 'Voulez-vous vous déconnecter ?' : 'Sign out?';
+          if (confirm(msg)) fbAuth.signOut();
+        };
+
+        // Écouter les données du compte sur le Cloud
+        fbUserRef = fbDb.ref(`users/${user.uid}`);
+        fbUserRef.on('value', (snapshot) => {
+          if (isSyncing) return;
+          const remote = snapshot.val();
+          if (!remote) {
+            // Première connexion : envoyer les données locales au cloud
+            syncToCloud();
+            return;
+          }
+
+          if (remote.lastModified) updateSyncIndicator(remote.lastModified);
+
+          // Fusionner / appliquer les données cloud
+          if (remote.progress_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(remote.progress_fr));
+          if (remote.progress_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(remote.progress_en));
+          if (remote.notes_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(remote.notes_fr));
+          if (remote.notes_en) localStorage.setItem('bibleNotes_en', JSON.stringify(remote.notes_en));
+          if (remote.lastRead_fr) localStorage.setItem('lastReadBook_fr', remote.lastRead_fr);
+          if (remote.lastRead_en) localStorage.setItem('lastReadBook_en', remote.lastRead_en);
+          if (remote.plan) {
+            currentPlan = remote.plan;
+            localStorage.setItem('biblePlanYears', currentPlan);
+          }
+
+          loadLocalData();
+          refreshAllViews();
+        });
+
+      } else {
+        if (fbUserRef) { fbUserRef.off(); fbUserRef = null; }
+        authBtn.innerHTML = `<span>🔑 Connexion</span>`;
+        authBtn.title = currentLang === 'fr' ? 'Se connecter avec Google pour synchroniser vos appareils' : 'Sign in with Google to sync across devices';
+        const syncLabel = document.getElementById('sync-label');
+        if (syncLabel) syncLabel.textContent = '';
+
+        authBtn.onclick = () => {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          fbAuth.signInWithPopup(provider).catch((err) => {
+            if (err.code !== 'auth/popup-closed-by-user') {
+              alert("Erreur de connexion : " + err.message);
+            }
+          });
+        };
+      }
+    });
+  }
+
+  // =========================================================================
   // Initialisation & Persistance Locale
   // =========================================================================
   function initTheme() {
@@ -235,11 +368,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (lastReadBookSlug) {
       localStorage.setItem(`lastReadBook_${currentLang}`, lastReadBookSlug);
     }
+    syncToCloud();
   }
 
   function persistNotes() {
     localStorage.setItem(`bibleNotes_${currentLang}`, JSON.stringify(savedNotes));
     updateNotesBadge();
+    syncToCloud();
   }
 
   function getTodayString() {
@@ -1498,6 +1633,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   loadLocalData();
   setupEventListeners();
+  setupAuthAndSync();
   updateLanguageTexts();
   refreshAllViews();
 });
