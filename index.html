@@ -11,9 +11,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <!-- QR Code Generator & Scanner CDN (autonomes et ultra-légers) -->
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <!-- LZ-String pour compression ultra-légère dans QR Code / Liens -->
   <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
 </head>
@@ -364,57 +361,34 @@
 
     </main>
 
-    <!-- Modal Synchronisation Multi-Appareils (Lien magique & QR Code direct) -->
+    <!-- Modal Synchronisation Multi-Appareils (Clé de transfert) -->
     <div id="sync-modal" class="modal-overlay" style="display: none;">
       <div class="modal-card sync-dialog">
         <div class="modal-header">
           <div>
-            <h3 class="modal-title">🔄 Synchroniser un autre appareil</h3>
-            <span class="modal-subtitle">100% direct, sans serveur ni compte</span>
+            <h3 class="modal-title">🔄 Synchroniser mes appareils</h3>
+            <span class="modal-subtitle">Transfert rapide et sécurisé</span>
           </div>
           <button id="sync-modal-close-btn" class="modal-close-btn" aria-label="Fermer">✕</button>
         </div>
-        <div class="modal-body" style="gap: 18px;">
-          <!-- Option 1 : QR Code direct -->
+        <div class="modal-body" style="gap: 20px;">
+          <!-- Étape 1 : Exporter / Copier la clé -->
           <div class="sync-box">
-            <div class="sync-tabs-row">
-              <button id="tab-btn-show-qr" class="btn-outline-sm active" style="flex:1;">📲 Afficher mon QR Code</button>
-              <button id="tab-btn-scan-qr" class="btn-primary" style="flex:1;">📷 Scanner une caméra</button>
-            </div>
-
-            <!-- Vue 1 : Affichage QR Code -->
-            <div id="sync-view-show" class="sync-view-pane active">
-              <p class="sync-box-desc" style="margin-top: 8px;">Affichez ce QR Code sur cet appareil pour le scanner depuis votre autre appareil :</p>
-              <div class="qrcode-wrapper">
-                <div id="qrcode-container" class="qrcode-box"></div>
-                <span class="qrcode-caption">Contient directement vos données compressées, fonctionne instantanément.</span>
-              </div>
-            </div>
-
-            <!-- Vue 2 : Scanner Caméra Intégré -->
-            <div id="sync-view-scan" class="sync-view-pane" style="display: none;">
-              <p class="sync-box-desc" style="margin-top: 8px;">Pointez votre caméra vers le QR Code affiché sur votre autre écran :</p>
-              <div class="scanner-wrapper">
-                <div id="qr-reader" style="width: 100%; max-width: 320px; border-radius: 12px; overflow: hidden; margin: 0 auto;"></div>
-                <button id="btn-stop-camera" class="btn-danger-sm" style="display: none; margin-top: 8px;">Arrêter la caméra</button>
-              </div>
+            <h4 class="sync-box-title">📤 1. Depuis cet appareil : Copier ma clé</h4>
+            <p class="sync-box-desc">Copiez cette clé de synchronisation contenant toute votre progression actuelle :</p>
+            <div class="sync-code-display-row">
+              <input type="text" id="sync-magic-url" class="search-input" readonly style="font-size: 0.8rem; font-family: var(--font-mono); text-overflow: ellipsis;">
+              <button id="btn-copy-magic-url" class="btn-primary" style="white-space: nowrap; margin-left: 8px;">Copier</button>
             </div>
           </div>
 
-            <!-- Options de transfert rapide -->
-            <div class="sync-manual-code-row" style="margin-top: 14px; border-top: 1px dashed var(--border-light); padding-top: 12px;">
-              <span class="sync-box-desc" style="display: block; margin-bottom: 6px;">Ou copiez/collez directement la clé de transfert :</span>
-              <div style="display: flex; gap: 8px;">
-                <input type="text" id="input-paste-key" class="search-input" placeholder="Coller une clé NWT:... reçue" style="font-size: 0.8rem;">
-                <button id="btn-apply-paste-key" class="btn-outline-sm" style="white-space: nowrap;">Appliquer</button>
-              </div>
-            </div>
-          <div class="sync-box" style="border-top: 1px solid var(--border-subtle); padding-top: 14px;">
-            <h4 class="sync-box-title">🔗 Méthode 2 : Copier votre lien magique</h4>
-            <p class="sync-box-desc">Envoyez-vous ce lien (par WhatsApp, email, etc.) et ouvrez-le sur votre autre appareil :</p>
-            <div class="sync-code-display-row">
-              <input type="text" id="sync-magic-url" class="search-input" readonly style="font-size: 0.78rem; text-overflow: ellipsis;">
-              <button id="btn-copy-magic-url" class="btn-primary" style="white-space: nowrap; margin-left: 8px;">Copier</button>
+          <!-- Étape 2 : Coller la clé reçue -->
+          <div class="sync-box" style="border-top: 1px solid var(--border-subtle); padding-top: 16px;">
+            <h4 class="sync-box-title">📥 2. Sur votre autre appareil : Appliquer la clé</h4>
+            <p class="sync-box-desc">Collez la clé reçue (NWT:...) ci-dessous pour importer instantanément vos lectures :</p>
+            <div style="display: flex; gap: 8px; margin-top: 6px;">
+              <input type="text" id="input-paste-key" class="search-input" placeholder="Coller la clé NWT:... ici" style="font-size: 0.85rem;">
+              <button id="btn-apply-paste-key" class="btn-primary" style="white-space: nowrap;">Appliquer</button>
             </div>
           </div>
 

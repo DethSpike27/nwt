@@ -303,122 +303,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  let html5QrScanner = null;
-
   function setupSyncSystem() {
     const syncModal = document.getElementById('sync-modal');
     const syncBtn = document.getElementById('sync-modal-btn');
     const closeBtn = document.getElementById('sync-modal-close-btn');
-    const qrContainer = document.getElementById('qrcode-container');
     const magicUrlInput = document.getElementById('sync-magic-url');
     const copyUrlBtn = document.getElementById('btn-copy-magic-url');
-
-    const tabBtnShow = document.getElementById('tab-btn-show-qr');
-    const tabBtnScan = document.getElementById('tab-btn-scan-qr');
-    const viewShow = document.getElementById('sync-view-show');
-    const viewScan = document.getElementById('sync-view-scan');
-    const stopCameraBtn = document.getElementById('btn-stop-camera');
+    const pasteKeyInput = document.getElementById('input-paste-key');
+    const applyPasteKeyBtn = document.getElementById('btn-apply-paste-key');
 
     // Vérifier à l'ouverture de page si l'URL contient des données importées
     checkUrlForImportData();
 
-    function renderQrAndUrl() {
+    function renderSyncKey() {
       const syncPayload = generateSyncPayloadString();
-      const syncUrl = `${window.location.origin}${window.location.pathname}#import=${syncPayload}`;
-      if (magicUrlInput) magicUrlInput.value = syncUrl;
-
-      if (qrContainer) {
-        qrContainer.innerHTML = '';
-        if (typeof QRCode !== 'undefined') {
-          // Utiliser directement le payload compact NWT1:... dans le QR Code pour une lecture instantanée
-          new QRCode(qrContainer, {
-            text: syncPayload,
-            width: 220,
-            height: 220,
-            colorDark: "#000000",
-            colorLight: "#ffffff",
-            correctLevel: QRCode.CorrectLevel.M
-          });
-        }
-      }
+      if (magicUrlInput) magicUrlInput.value = syncPayload;
     }
-
-    function stopCamera() {
-      if (html5QrScanner) {
-        html5QrScanner.stop().then(() => {
-          html5QrScanner.clear();
-          html5QrScanner = null;
-          if (stopCameraBtn) stopCameraBtn.style.display = 'none';
-        }).catch(() => {
-          html5QrScanner = null;
-          if (stopCameraBtn) stopCameraBtn.style.display = 'none';
-        });
-      }
-    }
-
-    function startCamera() {
-      if (typeof Html5Qrcode === 'undefined') {
-        alert("Le module de caméra n'a pas pu être chargé. Vérifiez votre connexion internet.");
-        return;
-      }
-
-      const readerEl = document.getElementById('qr-reader');
-      if (!readerEl) return;
-      readerEl.innerHTML = '';
-
-      html5QrScanner = new Html5Qrcode("qr-reader");
-
-      // Sur iPad/iOS Safari, facingMode "environment" ou sélection automatique de caméra
-      const config = {
-        fps: 15,
-        qrbox: (viewfinderWidth, viewfinderHeight) => {
-          const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-          return {
-            width: Math.floor(minEdge * 0.85),
-            height: Math.floor(minEdge * 0.85)
-          };
-        }
-      };
-
-      let hasScanned = false;
-
-      const onScanSuccess = (decodedText) => {
-        if (hasScanned) return;
-        hasScanned = true;
-
-        if (navigator.vibrate) navigator.vibrate(200);
-        stopCamera();
-
-        if (applyImportData(decodedText)) {
-          if (syncModal) syncModal.style.display = 'none';
-          alert("✅ Synchronisation réussie ! Toutes vos lectures et notes ont été importées.");
-        } else {
-          hasScanned = false;
-          alert("Le code scanné n'est pas un code de synchronisation NWT valide.");
-        }
-      };
-
-      // Tenter d'abord la caméra arrière ("environment"), puis caméra par défaut si iPad/tablette
-      html5QrScanner.start({ facingMode: "environment" }, config, onScanSuccess, () => {})
-        .then(() => {
-          if (stopCameraBtn) stopCameraBtn.style.display = 'block';
-        })
-        .catch((err) => {
-          console.warn("Retrying default camera for iPad/tablet:", err);
-          // Fallback caméra iPad/Safari
-          html5QrScanner.start({ facingMode: "user" }, config, onScanSuccess, () => {})
-            .then(() => {
-              if (stopCameraBtn) stopCameraBtn.style.display = 'block';
-            })
-            .catch((err2) => {
-              console.error("Camera fail iPad:", err2);
-              alert("Impossible d'activer la caméra sur cet iPad. Vérifiez Réglages iPad -> Safari -> Caméra (Autoriser), ou collez directement la clé sous le QR Code.");
-            });
-        });
-    }
-
-    const pasteKeyInput = document.getElementById('input-paste-key');
-    const applyPasteKeyBtn = document.getElementById('btn-apply-paste-key');
 
     if (applyPasteKeyBtn && pasteKeyInput) {
       applyPasteKeyBtn.onclick = () => {
@@ -426,46 +326,23 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!val) return;
         if (applyImportData(val)) {
           if (syncModal) syncModal.style.display = 'none';
+          pasteKeyInput.value = '';
           alert("✅ Synchronisation réussie ! Vos données ont été importées.");
         } else {
-          alert("Clé de synchronisation invalide.");
+          alert("Clé de synchronisation invalide. Assurez-vous de coller toute la clé commençant par NWT:...");
         }
       };
     }
 
-    if (tabBtnShow && tabBtnScan) {
-      tabBtnShow.onclick = () => {
-        tabBtnShow.classList.add('active');
-        tabBtnScan.classList.remove('active');
-        viewShow.style.display = 'block';
-        viewScan.style.display = 'none';
-        stopCamera();
-      };
-
-      tabBtnScan.onclick = () => {
-        tabBtnScan.classList.add('active');
-        tabBtnShow.classList.remove('active');
-        viewShow.style.display = 'none';
-        viewScan.style.display = 'block';
-        startCamera();
-      };
-    }
-
-    if (stopCameraBtn) {
-      stopCameraBtn.onclick = stopCamera;
-    }
-
     if (syncBtn) {
       syncBtn.onclick = () => {
-        tabBtnShow.click();
-        renderQrAndUrl();
+        renderSyncKey();
         syncModal.style.display = 'flex';
       };
     }
 
     if (closeBtn) {
       closeBtn.onclick = () => {
-        stopCamera();
         syncModal.style.display = 'none';
       };
     }
@@ -473,7 +350,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (copyUrlBtn) {
       copyUrlBtn.onclick = () => {
         if (magicUrlInput) {
+          magicUrlInput.select();
           navigator.clipboard.writeText(magicUrlInput.value).then(() => {
+            copyUrlBtn.textContent = "Copié !";
+            setTimeout(() => { copyUrlBtn.textContent = "Copier"; }, 2000);
+          }).catch(() => {
+            document.execCommand('copy');
             copyUrlBtn.textContent = "Copié !";
             setTimeout(() => { copyUrlBtn.textContent = "Copier"; }, 2000);
           });
