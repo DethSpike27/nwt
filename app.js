@@ -190,153 +190,168 @@ document.addEventListener('DOMContentLoaded', () => {
   // Zéro panne, zéro serveur tiers, fonctionne à 100% hors-ligne et en ligne
   // =========================================================================
   // =========================================================================
-  // Synchronisation Directe Sans Dépendance Externe (QR Code & Lien)
-  // Format JSON pur en Base64 standard (sans dépendance d'encodage URI)
+  // Synchronisation Continue et Permanente en Temps Réel (Multi-Appareils)
+  // Utilise Firebase Realtime Database sous /sync/{code}
+  // Dès qu'une portion est cochée sur l'un, l'autre appareil se met à jour en direct !
   // =========================================================================
-  function generateSyncPayloadString() {
-    // S'assurer que les données en mémoire et locales sont synchronisées
-    const currentProgressFr = currentLang === 'fr' ? savedProgress : (JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'));
-    const currentProgressEn = currentLang === 'en' ? savedProgress : (JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'));
+  const firebaseConfig = {
+    apiKey: "AIzaSyDox_ubeadrNre6SxrV01puAbclH4tUORY",
+    authDomain: "nwt-bible-tracker.firebaseapp.com",
+    databaseURL: "https://nwt-bible-tracker-default-rtdb.firebaseio.com",
+    projectId: "nwt-bible-tracker",
+    storageBucket: "nwt-bible-tracker.firebasestorage.app",
+    messagingSenderId: "75223619206",
+    appId: "1:75223619206:web:31dc33ee7de61f6b04e307"
+  };
+
+  let fbDb = null;
+  let syncRef = null;
+  let activeSyncCode = localStorage.getItem('nwtSyncDeviceCode') || '';
+  let isSendingToCloud = false;
+
+  try {
+    if (typeof firebase !== 'undefined') {
+      firebase.initializeApp(firebaseConfig);
+      fbDb = firebase.database();
+    }
+  } catch (err) {
+    console.warn("Firebase init warning:", err);
+  }
+
+  function generateDeviceSyncCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = 'NWT-';
+    for (let i = 0; i < 4; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  }
+
+  function updateSyncIndicator(isoDate) {
+    const syncLabel = document.getElementById('sync-label');
+    const syncTimeEl = document.getElementById('active-sync-time');
+    if (!isoDate) return;
+    const dateObj = new Date(isoDate);
+    const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const text = `☁️ Sync : ${timeStr}`;
+    if (syncLabel) syncLabel.textContent = text;
+    if (syncTimeEl) syncTimeEl.textContent = `Dernière mise à jour : Aujourd'hui à ${timeStr}`;
+  }
+
+  // Envoyer la progression vers Firebase dès qu'une case est cochée
+  function pushDataToCloud() {
+    if (!fbDb || !activeSyncCode || isSendingToCloud) return;
 
     const payload = {
-      nwt: 1,
-      pf: currentProgressFr,
-      pe: currentProgressEn,
-      nf: currentLang === 'fr' ? savedNotes : (JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}')),
-      ne: currentLang === 'en' ? savedNotes : (JSON.parse(localStorage.getItem('bibleNotes_en') || '{}')),
-      lf: currentLang === 'fr' ? (lastReadBookSlug || '') : (localStorage.getItem('lastReadBook_fr') || ''),
-      le: currentLang === 'en' ? (lastReadBookSlug || '') : (localStorage.getItem('lastReadBook_en') || ''),
-      p: currentPlan
+      progress_fr: JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'),
+      progress_en: JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'),
+      notes_fr: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
+      notes_en: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
+      lastRead_fr: localStorage.getItem('lastReadBook_fr') || '',
+      lastRead_en: localStorage.getItem('lastReadBook_en') || '',
+      plan: currentPlan,
+      lastModified: new Date().toISOString()
     };
 
-    const jsonStr = JSON.stringify(payload);
-    // Base64 standard sécurisé UTF-8
-    return "NWT:" + btoa(encodeURIComponent(jsonStr).replace(/%([0-9A-F]{2})/g, (match, p1) => {
-      return String.fromCharCode('0x' + p1);
-    }));
+    isSendingToCloud = true;
+    fbDb.ref(`sync/${activeSyncCode}`).set(payload)
+      .then(() => {
+        isSendingToCloud = false;
+        updateSyncIndicator(payload.lastModified);
+      })
+      .catch((err) => {
+        isSendingToCloud = false;
+        console.warn("Firebase push notice:", err);
+      });
   }
 
-  function generateSyncUrl() {
-    const encodedData = generateSyncPayloadString();
-    const baseUrl = `${window.location.origin}${window.location.pathname}`;
-    return `${baseUrl}#import=${encodedData}`;
-  }
+  // Écouter les mises à jour en direct depuis Firebase
+  function connectDeviceToSync(code) {
+    if (!fbDb || !code) return;
 
-  function applyImportData(rawScanned) {
-    if (!rawScanned) return false;
-    let raw = rawScanned.trim();
-
-    // Si c'est une URL complète qui a été scannée
-    if (raw.includes('#import=')) {
-      raw = raw.split('#import=')[1];
+    if (syncRef) {
+      syncRef.off();
+      syncRef = null;
     }
 
-    try {
-      let jsonStr = '';
+    activeSyncCode = code.toUpperCase().trim();
+    localStorage.setItem('nwtSyncDeviceCode', activeSyncCode);
 
-      if (raw.startsWith('NWT:')) {
-        const b64 = raw.slice(4);
-        jsonStr = decodeURIComponent(Array.prototype.map.call(atob(b64), (c) => {
-          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-        }).join(''));
-      } else if (raw.startsWith('NWT1:') && typeof LZString !== 'undefined') {
-        jsonStr = LZString.decompressFromEncodedURIComponent(raw.slice(5));
-      } else {
-        // Essai direct Base64 ou LZString
-        try {
-          jsonStr = decodeURIComponent(Array.prototype.map.call(atob(raw), (c) => {
-            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-          }).join(''));
-        } catch {
-          if (typeof LZString !== 'undefined') {
-            jsonStr = LZString.decompressFromEncodedURIComponent(raw);
-          }
-        }
+    const activeCodeEl = document.getElementById('active-sync-code');
+    if (activeCodeEl) activeCodeEl.textContent = activeSyncCode;
+
+    syncRef = fbDb.ref(`sync/${activeSyncCode}`);
+
+    // Écouter tous les changements en temps réel
+    syncRef.on('value', (snapshot) => {
+      if (isSendingToCloud) return;
+      const data = snapshot.val();
+      if (!data) {
+        // Premier envoi si ce code n'a pas encore de données dans le cloud
+        pushDataToCloud();
+        return;
       }
 
-      if (!jsonStr) return false;
-      const data = JSON.parse(jsonStr);
-
-      if (data && (data.pf || data.p_fr || data.nwt)) {
-        // Sauvegarder les données
-        if (data.pf) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(data.pf));
-        if (data.pe) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(data.pe));
-        if (data.nf) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.nf));
-        if (data.ne) localStorage.setItem('bibleNotes_en', JSON.stringify(data.ne));
-        if (data.lf) localStorage.setItem('lastReadBook_fr', data.lf);
-        if (data.le) localStorage.setItem('lastReadBook_en', data.le);
-        if (data.p) {
-          currentPlan = data.p;
-          localStorage.setItem('biblePlanYears', currentPlan);
-        }
-
-        // Ancien format rétrocompatible
-        if (data.p_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(data.p_fr));
-        if (data.p_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(data.p_en));
-        if (data.n_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.n_fr));
-        if (data.n_en) localStorage.setItem('bibleNotes_en', JSON.stringify(data.n_en));
-        if (data.lr_fr) localStorage.setItem('lastReadBook_fr', data.lr_fr);
-        if (data.lr_en) localStorage.setItem('lastReadBook_en', data.lr_en);
-        if (data.plan) {
-          currentPlan = data.plan;
-          localStorage.setItem('biblePlanYears', currentPlan);
-        }
-
-        loadLocalData();
-        refreshAllViews();
-        return true;
+      // Appliquer les données reçues de l'autre appareil
+      if (data.progress_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(data.progress_fr));
+      if (data.progress_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(data.progress_en));
+      if (data.notes_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.notes_fr));
+      if (data.notes_en) localStorage.setItem('bibleNotes_en', JSON.stringify(data.notes_en));
+      if (data.lastRead_fr) localStorage.setItem('lastReadBook_fr', data.lastRead_fr);
+      if (data.lastRead_en) localStorage.setItem('lastReadBook_en', data.lastRead_en);
+      if (data.plan) {
+        currentPlan = data.plan;
+        localStorage.setItem('biblePlanYears', currentPlan);
       }
-    } catch (err) {
-      console.error("Erreur de décodage:", err);
-    }
-    return false;
-  }
 
-  function checkUrlForImportData() {
-    const hash = window.location.hash;
-    if (hash && hash.startsWith('#import=')) {
-      const encoded = hash.replace('#import=', '');
-      if (applyImportData(encoded)) {
-        history.replaceState(null, null, ' ');
-        alert("✅ Synchronisation réussie ! Toutes vos lectures et notes ont été importées sur cet appareil.");
-      }
-    }
+      loadLocalData();
+      refreshAllViews();
+      if (data.lastModified) updateSyncIndicator(data.lastModified);
+    });
   }
 
   function setupSyncSystem() {
     const syncModal = document.getElementById('sync-modal');
     const syncBtn = document.getElementById('sync-modal-btn');
     const closeBtn = document.getElementById('sync-modal-close-btn');
-    const magicUrlInput = document.getElementById('sync-magic-url');
-    const copyUrlBtn = document.getElementById('btn-copy-magic-url');
-    const pasteKeyInput = document.getElementById('input-paste-key');
-    const applyPasteKeyBtn = document.getElementById('btn-apply-paste-key');
+    const pairInput = document.getElementById('input-pair-code');
+    const pairBtn = document.getElementById('btn-pair-device');
+    const feedbackMsg = document.getElementById('pair-feedback-msg');
 
-    // Vérifier à l'ouverture de page si l'URL contient des données importées
-    checkUrlForImportData();
-
-    function renderSyncKey() {
-      const syncPayload = generateSyncPayloadString();
-      if (magicUrlInput) magicUrlInput.value = syncPayload;
+    // 1. Initialiser le code permanent s'il n'existe pas encore
+    if (!activeSyncCode) {
+      activeSyncCode = generateDeviceSyncCode();
+      localStorage.setItem('nwtSyncDeviceCode', activeSyncCode);
     }
 
-    if (applyPasteKeyBtn && pasteKeyInput) {
-      applyPasteKeyBtn.onclick = () => {
-        const val = pasteKeyInput.value.trim();
-        if (!val) return;
-        if (applyImportData(val)) {
-          if (syncModal) syncModal.style.display = 'none';
-          pasteKeyInput.value = '';
-          alert("✅ Synchronisation réussie ! Vos données ont été importées.");
-        } else {
-          alert("Clé de synchronisation invalide. Assurez-vous de coller toute la clé commençant par NWT:...");
+    // Connecter immédiatement en direct
+    connectDeviceToSync(activeSyncCode);
+
+    if (pairBtn && pairInput) {
+      pairBtn.onclick = () => {
+        const inputVal = pairInput.value.trim().toUpperCase();
+        if (!inputVal) return;
+
+        connectDeviceToSync(inputVal);
+        pairInput.value = '';
+
+        if (feedbackMsg) {
+          feedbackMsg.textContent = `✅ Appareil jumelé avec le code ${activeSyncCode} ! Vos appareils sont désormais synchronisés en direct.`;
+          feedbackMsg.style.display = 'block';
+          feedbackMsg.style.borderColor = 'var(--success)';
+          feedbackMsg.style.color = 'var(--success)';
+          setTimeout(() => {
+            feedbackMsg.style.display = 'none';
+            if (syncModal) syncModal.style.display = 'none';
+          }, 3000);
         }
       };
     }
 
     if (syncBtn) {
       syncBtn.onclick = () => {
-        renderSyncKey();
+        const activeCodeEl = document.getElementById('active-sync-code');
+        if (activeCodeEl) activeCodeEl.textContent = activeSyncCode;
         syncModal.style.display = 'flex';
       };
     }
@@ -344,22 +359,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (closeBtn) {
       closeBtn.onclick = () => {
         syncModal.style.display = 'none';
-      };
-    }
-
-    if (copyUrlBtn) {
-      copyUrlBtn.onclick = () => {
-        if (magicUrlInput) {
-          magicUrlInput.select();
-          navigator.clipboard.writeText(magicUrlInput.value).then(() => {
-            copyUrlBtn.textContent = "Copié !";
-            setTimeout(() => { copyUrlBtn.textContent = "Copier"; }, 2000);
-          }).catch(() => {
-            document.execCommand('copy');
-            copyUrlBtn.textContent = "Copié !";
-            setTimeout(() => { copyUrlBtn.textContent = "Copier"; }, 2000);
-          });
-        }
       };
     }
   }
@@ -415,11 +414,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (lastReadBookSlug) {
       localStorage.setItem(`lastReadBook_${currentLang}`, lastReadBookSlug);
     }
+    pushDataToCloud();
   }
 
   function persistNotes() {
     localStorage.setItem(`bibleNotes_${currentLang}`, JSON.stringify(savedNotes));
     updateNotesBadge();
+    pushDataToCloud();
   }
 
   function getTodayString() {
