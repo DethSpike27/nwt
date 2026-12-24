@@ -189,42 +189,96 @@ document.addEventListener('DOMContentLoaded', () => {
   // Toutes les données sont compressées directement dans le lien ou QR Code
   // Zéro panne, zéro serveur tiers, fonctionne à 100% hors-ligne et en ligne
   // =========================================================================
-  function generateSyncUrl() {
+  // Compactage des identifiants (ex: ["genese-0", "genese-1"] -> tableau compact)
+  function compactProgress(progObj) {
+    if (!progObj) return [];
+    // Stocker uniquement les clés portionId et si la date est standard
+    return Object.keys(progObj).map(k => {
+      const date = progObj[k];
+      return typeof date === 'string' && date ? `${k}|${date}` : k;
+    });
+  }
+
+  function unpackProgress(arr) {
+    const res = {};
+    if (!Array.isArray(arr)) return res;
+    arr.forEach(item => {
+      if (item.includes('|')) {
+        const [k, d] = item.split('|');
+        res[k] = d;
+      } else {
+        res[item] = true;
+      }
+    });
+    return res;
+  }
+
+  function generateSyncPayloadString() {
     const payload = {
-      p_fr: JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'),
-      p_en: JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'),
-      n_fr: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
-      n_en: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
-      lr_fr: localStorage.getItem('lastReadBook_fr') || '',
-      lr_en: localStorage.getItem('lastReadBook_en') || '',
-      plan: currentPlan,
-      d: new Date().toISOString()
+      pf: compactProgress(JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}')),
+      pe: compactProgress(JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}')),
+      nf: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
+      ne: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
+      lf: localStorage.getItem('lastReadBook_fr') || '',
+      le: localStorage.getItem('lastReadBook_en') || '',
+      p: currentPlan
     };
 
     const jsonStr = JSON.stringify(payload);
-    let encodedData = '';
     if (typeof LZString !== 'undefined') {
-      encodedData = LZString.compressToEncodedURIComponent(jsonStr);
-    } else {
-      encodedData = encodeURIComponent(btoa(jsonStr));
+      return 'NWT1:' + LZString.compressToEncodedURIComponent(jsonStr);
     }
+    return 'NWT0:' + encodeURIComponent(btoa(jsonStr));
+  }
 
+  function generateSyncUrl() {
+    const encodedData = generateSyncPayloadString();
     const baseUrl = `${window.location.origin}${window.location.pathname}`;
     return `${baseUrl}#import=${encodedData}`;
   }
 
   function applyImportData(encoded) {
     try {
-      let jsonStr = '';
-      if (typeof LZString !== 'undefined') {
-        jsonStr = LZString.decompressFromEncodedURIComponent(encoded);
+      let rawData = encoded;
+      if (rawData.includes('#import=')) {
+        rawData = rawData.split('#import=')[1];
       }
-      if (!jsonStr) {
-        jsonStr = atob(decodeURIComponent(encoded));
+      rawData = decodeURIComponent(rawData).trim();
+
+      let jsonStr = '';
+      if (rawData.startsWith('NWT1:')) {
+        const payloadStr = rawData.slice(5);
+        jsonStr = LZString.decompressFromEncodedURIComponent(payloadStr);
+      } else if (rawData.startsWith('NWT0:')) {
+        const payloadStr = rawData.slice(5);
+        jsonStr = atob(decodeURIComponent(payloadStr));
+      } else {
+        // Rétrocompatibilité anciens formats
+        if (typeof LZString !== 'undefined') {
+          jsonStr = LZString.decompressFromEncodedURIComponent(rawData);
+        }
+        if (!jsonStr) {
+          jsonStr = atob(decodeURIComponent(rawData));
+        }
       }
 
+      if (!jsonStr) return false;
       const data = JSON.parse(jsonStr);
+
       if (data) {
+        // Décompacter le nouveau format court
+        if (data.pf) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(unpackProgress(data.pf)));
+        if (data.pe) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(unpackProgress(data.pe)));
+        if (data.nf) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.nf));
+        if (data.ne) localStorage.setItem('bibleNotes_en', JSON.stringify(data.ne));
+        if (data.lf) localStorage.setItem('lastReadBook_fr', data.lf);
+        if (data.le) localStorage.setItem('lastReadBook_en', data.le);
+        if (data.p) {
+          currentPlan = data.p;
+          localStorage.setItem('biblePlanYears', currentPlan);
+        }
+
+        // Rétrocompatibilité ancien format
         if (data.p_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(data.p_fr));
         if (data.p_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(data.p_en));
         if (data.n_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.n_fr));
@@ -277,19 +331,21 @@ document.addEventListener('DOMContentLoaded', () => {
     checkUrlForImportData();
 
     function renderQrAndUrl() {
-      const syncUrl = generateSyncUrl();
+      const syncPayload = generateSyncPayloadString();
+      const syncUrl = `${window.location.origin}${window.location.pathname}#import=${syncPayload}`;
       if (magicUrlInput) magicUrlInput.value = syncUrl;
 
       if (qrContainer) {
         qrContainer.innerHTML = '';
         if (typeof QRCode !== 'undefined') {
+          // Utiliser directement le payload compact NWT1:... dans le QR Code pour une lecture instantanée
           new QRCode(qrContainer, {
-            text: syncUrl,
-            width: 170,
-            height: 170,
-            colorDark: "#0f172a",
+            text: syncPayload,
+            width: 220,
+            height: 220,
+            colorDark: "#000000",
             colorLight: "#ffffff",
-            correctLevel: QRCode.CorrectLevel.L
+            correctLevel: QRCode.CorrectLevel.M
           });
         }
       }
@@ -301,7 +357,10 @@ document.addEventListener('DOMContentLoaded', () => {
           html5QrScanner.clear();
           html5QrScanner = null;
           if (stopCameraBtn) stopCameraBtn.style.display = 'none';
-        }).catch(() => {});
+        }).catch(() => {
+          html5QrScanner = null;
+          if (stopCameraBtn) stopCameraBtn.style.display = 'none';
+        });
       }
     }
 
@@ -316,36 +375,50 @@ document.addEventListener('DOMContentLoaded', () => {
       readerEl.innerHTML = '';
 
       html5QrScanner = new Html5Qrcode("qr-reader");
-      const config = { fps: 10, qrbox: { width: 220, height: 220 } };
+
+      // Scanner sur tout le cadre vidéo sans zone restrictive
+      const config = {
+        fps: 15,
+        qrbox: (viewfinderWidth, viewfinderHeight) => {
+          const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+          return {
+            width: Math.floor(minEdge * 0.85),
+            height: Math.floor(minEdge * 0.85)
+          };
+        },
+        aspectRatio: 1.0
+      };
+
+      let hasScanned = false;
 
       html5QrScanner.start(
         { facingMode: "environment" },
         config,
         (decodedText) => {
-          // Succès de lecture
-          stopCamera();
-          let encoded = '';
-          if (decodedText.includes('#import=')) {
-            encoded = decodedText.split('#import=')[1];
-          } else {
-            encoded = decodedText;
-          }
+          if (hasScanned) return;
+          hasScanned = true;
 
-          if (applyImportData(encoded)) {
+          // Vibration haptique sur smartphone si supportée
+          if (navigator.vibrate) navigator.vibrate(200);
+
+          stopCamera();
+
+          if (applyImportData(decodedText)) {
             if (syncModal) syncModal.style.display = 'none';
-            alert("✅ Synchronisation réussie via caméra !");
+            alert("✅ Synchronisation réussie ! Toutes vos lectures et notes ont été importées.");
           } else {
-            alert("Le QR Code scanné ne contient pas de données de progression valides.");
+            hasScanned = false;
+            alert("Le code scanné n'est pas un code de synchronisation NWT valide.");
           }
         },
         (errorMessage) => {
-          // scan en cours, rien à faire
+          // scanning...
         }
       ).then(() => {
         if (stopCameraBtn) stopCameraBtn.style.display = 'block';
       }).catch((err) => {
         console.error("Camera error:", err);
-        alert("Impossible d'accéder à la caméra. Vérifiez les autorisations de votre navigateur.");
+        alert("Impossible d'activer la caméra. Assurez-vous d'avoir accordé l'autorisation caméra dans votre navigateur (ou utilisez le lien magique à copier).");
       });
     }
 
