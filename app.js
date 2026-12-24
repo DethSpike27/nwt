@@ -185,165 +185,107 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
 
   // =========================================================================
-  // Synchronisation Cloud Sans Compte (Code Secret & QR Code)
-  // Utilise un relais Cloud ultra-rapide (Pipedream/JSONBin/KV public API)
+  // Synchronisation Directe Sans Dépendance Externe (Lien Magique & QR Code)
+  // Toutes les données sont compressées directement dans le lien ou QR Code
+  // Zéro panne, zéro serveur tiers, fonctionne à 100% hors-ligne et en ligne
   // =========================================================================
-  const SYNC_API_ENDPOINT = "https://api.jsonbin.io/v3/b"; 
-  let currentSyncCode = localStorage.getItem('nwtSyncCode') || '';
-  let isSyncing = false;
-
-  function generateSyncCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = 'NWT-';
-    for (let i = 0; i < 6; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return code;
-  }
-
-  function getSyncPayload() {
-    return {
-      code: currentSyncCode,
-      progress_fr: JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'),
-      progress_en: JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'),
-      notes_fr: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
-      notes_en: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
-      lastRead_fr: localStorage.getItem('lastReadBook_fr') || '',
-      lastRead_en: localStorage.getItem('lastReadBook_en') || '',
+  function generateSyncUrl() {
+    const payload = {
+      p_fr: JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'),
+      p_en: JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'),
+      n_fr: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
+      n_en: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
+      lr_fr: localStorage.getItem('lastReadBook_fr') || '',
+      lr_en: localStorage.getItem('lastReadBook_en') || '',
       plan: currentPlan,
-      lastModified: new Date().toISOString()
+      d: new Date().toISOString()
     };
-  }
 
-  function updateSyncIndicator(isoDate) {
-    const syncLabel = document.getElementById('sync-label');
-    if (!syncLabel || !isoDate) return;
-    const diff = Math.floor((Date.now() - new Date(isoDate)) / 86400000);
-    const fr = currentLang === 'fr';
-    let text;
-    if (diff === 0) text = fr ? "☁️ Sync : aujourd'hui" : "☁️ Synced: today";
-    else if (diff === 1) text = fr ? "☁️ Sync : hier" : "☁️ Synced: yesterday";
-    else text = fr ? `☁️ Sync : -${diff}j` : `☁️ Synced: ${diff}d ago`;
-    syncLabel.textContent = text;
-    syncLabel.title = new Date(isoDate).toLocaleString();
-  }
-
-  // Sauvegarder les données vers le cloud relais
-  async function syncToCloud() {
-    if (!currentSyncCode || isSyncing) return;
-    isSyncing = true;
-    const payload = getSyncPayload();
-
-    try {
-      // Utilisation d'un bucket clé-valeur sécurisé basé sur le syncCode
-      const binKey = `https://kvdb.io/4yT1YqA5q7p5N9Uo61q7aW/${currentSyncCode}`;
-      await fetch(binKey, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      isSyncing = false;
-      updateSyncIndicator(payload.lastModified);
-    } catch (err) {
-      isSyncing = false;
-      console.warn("Cloud sync notice:", err);
+    const jsonStr = JSON.stringify(payload);
+    let encodedData = '';
+    if (typeof LZString !== 'undefined') {
+      encodedData = LZString.compressToEncodedURIComponent(jsonStr);
+    } else {
+      encodedData = encodeURIComponent(btoa(jsonStr));
     }
+
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    return `${baseUrl}#import=${encodedData}`;
   }
 
-  // Télécharger les données depuis le cloud relais
-  async function pullFromCloud(code) {
-    if (!code) return false;
-    try {
-      const binKey = `https://kvdb.io/4yT1YqA5q7p5N9Uo61q7aW/${code}`;
-      const res = await fetch(binKey);
-      if (!res.ok) return false;
-      const remote = await res.json();
-
-      if (remote && remote.lastModified) {
-        if (remote.progress_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(remote.progress_fr));
-        if (remote.progress_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(remote.progress_en));
-        if (remote.notes_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(remote.notes_fr));
-        if (remote.notes_en) localStorage.setItem('bibleNotes_en', JSON.stringify(remote.notes_en));
-        if (remote.lastRead_fr) localStorage.setItem('lastReadBook_fr', remote.lastRead_fr);
-        if (remote.lastRead_en) localStorage.setItem('lastReadBook_en', remote.lastRead_en);
-        if (remote.plan) {
-          currentPlan = remote.plan;
-          localStorage.setItem('biblePlanYears', currentPlan);
+  function checkUrlForImportData() {
+    const hash = window.location.hash;
+    if (hash && hash.startsWith('#import=')) {
+      const encoded = hash.replace('#import=', '');
+      try {
+        let jsonStr = '';
+        if (typeof LZString !== 'undefined') {
+          jsonStr = LZString.decompressFromEncodedURIComponent(encoded);
+        }
+        if (!jsonStr) {
+          jsonStr = atob(decodeURIComponent(encoded));
         }
 
-        updateSyncIndicator(remote.lastModified);
-        loadLocalData();
-        refreshAllViews();
-        return true;
+        const data = JSON.parse(jsonStr);
+        if (data) {
+          if (data.p_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(data.p_fr));
+          if (data.p_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(data.p_en));
+          if (data.n_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.n_fr));
+          if (data.n_en) localStorage.setItem('bibleNotes_en', JSON.stringify(data.n_en));
+          if (data.lr_fr) localStorage.setItem('lastReadBook_fr', data.lr_fr);
+          if (data.lr_en) localStorage.setItem('lastReadBook_en', data.lr_en);
+          if (data.plan) {
+            currentPlan = data.plan;
+            localStorage.setItem('biblePlanYears', currentPlan);
+          }
+
+          loadLocalData();
+          refreshAllViews();
+
+          // Nettoyer l'URL
+          history.replaceState(null, null, ' ');
+          alert("✅ Synchronisation réussie ! Toutes vos lectures et notes ont été importées sur cet appareil.");
+        }
+      } catch (err) {
+        console.error("Import error:", err);
       }
-    } catch (err) {
-      console.warn("Pull error:", err);
     }
-    return false;
   }
 
   function setupSyncSystem() {
     const syncModal = document.getElementById('sync-modal');
     const syncBtn = document.getElementById('sync-modal-btn');
     const closeBtn = document.getElementById('sync-modal-close-btn');
-    const codeDisplay = document.getElementById('my-sync-code');
-    const copyBtn = document.getElementById('btn-copy-sync-code');
-    const joinInput = document.getElementById('input-join-code');
-    const joinBtn = document.getElementById('btn-join-sync');
     const qrContainer = document.getElementById('qrcode-container');
-    const statusMsg = document.getElementById('sync-status-msg');
+    const magicUrlInput = document.getElementById('sync-magic-url');
+    const copyUrlBtn = document.getElementById('btn-copy-magic-url');
 
-    // 1. Initialiser le code si absent
-    if (!currentSyncCode) {
-      currentSyncCode = generateSyncCode();
-      localStorage.setItem('nwtSyncCode', currentSyncCode);
-      syncToCloud();
-    }
+    // Vérifier à l'ouverture de page si l'URL contient des données importées
+    checkUrlForImportData();
 
-    if (codeDisplay) codeDisplay.textContent = currentSyncCode;
+    function renderQrAndUrl() {
+      const syncUrl = generateSyncUrl();
+      if (magicUrlInput) magicUrlInput.value = syncUrl;
 
-    // Détection automatique si l'URL contient un code (ex: #sync=NWT-XXXXX)
-    const hash = window.location.hash;
-    if (hash && hash.startsWith('#sync=')) {
-      const codeFromUrl = hash.replace('#sync=', '').trim().toUpperCase();
-      if (codeFromUrl && codeFromUrl !== currentSyncCode) {
-        pullFromCloud(codeFromUrl).then((success) => {
-          if (success) {
-            currentSyncCode = codeFromUrl;
-            localStorage.setItem('nwtSyncCode', currentSyncCode);
-            alert("✅ Synchronisation réussie avec votre appareil !");
-            window.location.hash = '';
-          }
-        });
-      }
-    } else {
-      // Synchronisation au démarrage si un code existe déjà
-      pullFromCloud(currentSyncCode);
-    }
-
-    // Génération du QR Code
-    function renderQr() {
-      if (!qrContainer) return;
-      qrContainer.innerHTML = '';
-      const syncUrl = `${window.location.origin}${window.location.pathname}#sync=${currentSyncCode}`;
-      if (typeof QRCode !== 'undefined') {
-        new QRCode(qrContainer, {
-          text: syncUrl,
-          width: 140,
-          height: 140,
-          colorDark: "#0f172a",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
-        });
+      if (qrContainer) {
+        qrContainer.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(qrContainer, {
+            text: syncUrl,
+            width: 170,
+            height: 170,
+            colorDark: "#0f172a",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.L
+          });
+        }
       }
     }
 
     if (syncBtn) {
       syncBtn.onclick = () => {
-        if (codeDisplay) codeDisplay.textContent = currentSyncCode;
-        renderQr();
+        renderQrAndUrl();
         syncModal.style.display = 'flex';
-        syncToCloud();
       };
     }
 
@@ -353,41 +295,13 @@ document.addEventListener('DOMContentLoaded', () => {
       };
     }
 
-    if (copyBtn) {
-      copyBtn.onclick = () => {
-        navigator.clipboard.writeText(currentSyncCode).then(() => {
-          copyBtn.textContent = "Copié !";
-          setTimeout(() => { copyBtn.textContent = "Copier"; }, 2000);
-        });
-      };
-    }
-
-    if (joinBtn) {
-      joinBtn.onclick = async () => {
-        const inputCode = joinInput.value.trim().toUpperCase();
-        if (!inputCode) return;
-        joinBtn.textContent = "Connexion...";
-        joinBtn.disabled = true;
-
-        const success = await pullFromCloud(inputCode);
-        joinBtn.disabled = false;
-        joinBtn.textContent = "Relier";
-
-        if (success) {
-          currentSyncCode = inputCode;
-          localStorage.setItem('nwtSyncCode', currentSyncCode);
-          if (codeDisplay) codeDisplay.textContent = currentSyncCode;
-          renderQr();
-          statusMsg.style.display = 'block';
-          statusMsg.style.borderColor = 'var(--success)';
-          statusMsg.style.color = 'var(--success)';
-          statusMsg.textContent = "✅ Appareils reliés ! Données synchronisées.";
-          setTimeout(() => { syncModal.style.display = 'none'; }, 2000);
-        } else {
-          statusMsg.style.display = 'block';
-          statusMsg.style.borderColor = 'var(--danger)';
-          statusMsg.style.color = 'var(--danger)';
-          statusMsg.textContent = "❌ Code introuvable. Vérifiez que votre premier appareil a bien ouvert l'application.";
+    if (copyUrlBtn) {
+      copyUrlBtn.onclick = () => {
+        if (magicUrlInput) {
+          navigator.clipboard.writeText(magicUrlInput.value).then(() => {
+            copyUrlBtn.textContent = "Copié !";
+            setTimeout(() => { copyUrlBtn.textContent = "Copier"; }, 2000);
+          });
         }
       };
     }
@@ -444,13 +358,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (lastReadBookSlug) {
       localStorage.setItem(`lastReadBook_${currentLang}`, lastReadBookSlug);
     }
-    syncToCloud();
   }
 
   function persistNotes() {
     localStorage.setItem(`bibleNotes_${currentLang}`, JSON.stringify(savedNotes));
     updateNotesBadge();
-    syncToCloud();
   }
 
   function getTodayString() {
