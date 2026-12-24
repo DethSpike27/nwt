@@ -107,9 +107,9 @@ button, input, select, textarea {
 
 /* Layout */
 .app-layout {
-  max-width: 1100px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 12px 16px 80px 16px;
+  padding: 16px 20px 80px 20px;
 }
 
 /* ==========================================================================
@@ -1680,20 +1680,110 @@ button#auth-btn {
 }
 
 /* ==========================================================================
-   Responsive Mobile
+   Responsive Multi-Appareils (Ordinateur, iPad / Tablettes, Mobiles)
    ========================================================================== */
 
-@media (max-width: 640px) {
+/* Écrans Larges & Ordinateurs (Desktop ≥ 1024px) */
+@media (min-width: 1024px) {
   .app-layout {
-    padding: 8px 10px 80px 10px;
-  }
-
-  .brand-name {
-    font-size: 1.1rem;
+    padding: 24px 32px 80px 32px;
   }
 
   .hero-card {
-    padding: 18px 14px;
+    padding: 28px 32px;
+  }
+
+  .hero-book-title {
+    font-size: 2rem;
+  }
+
+  .stats-ribbon {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .books-grid {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 12px;
+  }
+
+  .portions-cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+  }
+
+  .subnav {
+    justify-content: center;
+    max-width: 680px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* iPad & Tablettes (768px - 1023px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app-layout {
+    padding: 16px 24px 80px 24px;
+  }
+
+  .hero-card {
+    padding: 22px 24px;
+  }
+
+  .hero-book-title {
+    font-size: 1.7rem;
+  }
+
+  .stats-ribbon {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+
+  .books-grid {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 10px;
+  }
+
+  .portions-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .subnav {
+    justify-content: center;
+  }
+
+  .sections-overview-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Smartphones & Mobiles (≤ 767px) */
+@media (max-width: 767px) {
+  .app-layout {
+    padding: 8px 12px 80px 12px;
+  }
+
+  .navbar {
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    gap: 8px;
+  }
+
+  .brand-name {
+    font-size: 1.15rem;
+  }
+
+  .brand-tagline {
+    display: none;
+  }
+
+  .nav-actions {
+    gap: 6px;
+  }
+
+  .hero-card {
+    padding: 16px 14px;
+    border-radius: var(--radius-lg);
   }
 
   .hero-book-title {
@@ -1702,12 +1792,28 @@ button#auth-btn {
 
   .hero-actions {
     flex-direction: column;
+    width: 100%;
   }
 
   .hero-actions .btn-primary,
   .hero-actions .btn-outline {
     width: 100%;
     justify-content: center;
+  }
+
+  .hero-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .hero-mini-progress {
+    max-width: 100%;
+  }
+
+  .stats-ribbon {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
 
   .books-grid {
@@ -1726,10 +1832,35 @@ button#auth-btn {
 
   .portions-cards-grid {
     grid-template-columns: 1fr;
+    gap: 8px;
   }
 
   .subnav {
     overflow-x: auto;
     justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .subnav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-tab {
+    min-width: 80px;
+    padding: 8px 12px;
+    font-size: 0.82rem;
+  }
+
+  .sections-overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-book-hero {
+    align-items: flex-start;
+  }
+
+  .book-main-title {
+    font-size: 1.45rem;
   }
 }

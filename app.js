@@ -194,14 +194,18 @@ document.addEventListener('DOMContentLoaded', () => {
   // Format JSON pur en Base64 standard (sans dépendance d'encodage URI)
   // =========================================================================
   function generateSyncPayloadString() {
+    // S'assurer que les données en mémoire et locales sont synchronisées
+    const currentProgressFr = currentLang === 'fr' ? savedProgress : (JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'));
+    const currentProgressEn = currentLang === 'en' ? savedProgress : (JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'));
+
     const payload = {
       nwt: 1,
-      pf: JSON.parse(localStorage.getItem('bibleReadingProgress_fr') || '{}'),
-      pe: JSON.parse(localStorage.getItem('bibleReadingProgress_en') || '{}'),
-      nf: JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}'),
-      ne: JSON.parse(localStorage.getItem('bibleNotes_en') || '{}'),
-      lf: localStorage.getItem('lastReadBook_fr') || '',
-      le: localStorage.getItem('lastReadBook_en') || '',
+      pf: currentProgressFr,
+      pe: currentProgressEn,
+      nf: currentLang === 'fr' ? savedNotes : (JSON.parse(localStorage.getItem('bibleNotes_fr') || '{}')),
+      ne: currentLang === 'en' ? savedNotes : (JSON.parse(localStorage.getItem('bibleNotes_en') || '{}')),
+      lf: currentLang === 'fr' ? (lastReadBookSlug || '') : (localStorage.getItem('lastReadBook_fr') || ''),
+      le: currentLang === 'en' ? (lastReadBookSlug || '') : (localStorage.getItem('lastReadBook_en') || ''),
       p: currentPlan
     };
 
@@ -364,7 +368,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       html5QrScanner = new Html5Qrcode("qr-reader");
 
-      // Scanner sur tout le cadre vidéo sans zone restrictive
+      // Sur iPad/iOS Safari, facingMode "environment" ou sélection automatique de caméra
       const config = {
         fps: 15,
         qrbox: (viewfinderWidth, viewfinderHeight) => {
@@ -373,41 +377,44 @@ document.addEventListener('DOMContentLoaded', () => {
             width: Math.floor(minEdge * 0.85),
             height: Math.floor(minEdge * 0.85)
           };
-        },
-        aspectRatio: 1.0
+        }
       };
 
       let hasScanned = false;
 
-      html5QrScanner.start(
-        { facingMode: "environment" },
-        config,
-        (decodedText) => {
-          if (hasScanned) return;
-          hasScanned = true;
+      const onScanSuccess = (decodedText) => {
+        if (hasScanned) return;
+        hasScanned = true;
 
-          // Vibration haptique sur smartphone si supportée
-          if (navigator.vibrate) navigator.vibrate(200);
+        if (navigator.vibrate) navigator.vibrate(200);
+        stopCamera();
 
-          stopCamera();
-
-          if (applyImportData(decodedText)) {
-            if (syncModal) syncModal.style.display = 'none';
-            alert("✅ Synchronisation réussie ! Toutes vos lectures et notes ont été importées.");
-          } else {
-            hasScanned = false;
-            alert("Le code scanné n'est pas un code de synchronisation NWT valide.");
-          }
-        },
-        (errorMessage) => {
-          // scanning...
+        if (applyImportData(decodedText)) {
+          if (syncModal) syncModal.style.display = 'none';
+          alert("✅ Synchronisation réussie ! Toutes vos lectures et notes ont été importées.");
+        } else {
+          hasScanned = false;
+          alert("Le code scanné n'est pas un code de synchronisation NWT valide.");
         }
-      ).then(() => {
-        if (stopCameraBtn) stopCameraBtn.style.display = 'block';
-      }).catch((err) => {
-        console.error("Camera error:", err);
-        alert("Impossible d'activer la caméra. Assurez-vous d'avoir accordé l'autorisation caméra dans votre navigateur (ou utilisez le lien magique à copier).");
-      });
+      };
+
+      // Tenter d'abord la caméra arrière ("environment"), puis caméra par défaut si iPad/tablette
+      html5QrScanner.start({ facingMode: "environment" }, config, onScanSuccess, () => {})
+        .then(() => {
+          if (stopCameraBtn) stopCameraBtn.style.display = 'block';
+        })
+        .catch((err) => {
+          console.warn("Retrying default camera for iPad/tablet:", err);
+          // Fallback caméra iPad/Safari
+          html5QrScanner.start({ facingMode: "user" }, config, onScanSuccess, () => {})
+            .then(() => {
+              if (stopCameraBtn) stopCameraBtn.style.display = 'block';
+            })
+            .catch((err2) => {
+              console.error("Camera fail iPad:", err2);
+              alert("Impossible d'activer la caméra sur cet iPad. Vérifiez Réglages iPad -> Safari -> Caméra (Autoriser), ou collez directement la clé sous le QR Code.");
+            });
+        });
     }
 
     const pasteKeyInput = document.getElementById('input-paste-key');
