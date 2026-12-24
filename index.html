@@ -11,8 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <!-- QR Code Generator CDN (léger et autonome) -->
+  <!-- QR Code Generator & Scanner CDN (autonomes et ultra-légers) -->
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <!-- LZ-String pour compression ultra-légère dans QR Code / Liens -->
   <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
 </head>
@@ -376,11 +377,27 @@
         <div class="modal-body" style="gap: 18px;">
           <!-- Option 1 : QR Code direct -->
           <div class="sync-box">
-            <h4 class="sync-box-title">📷 Méthode 1 : Flasher le QR Code (Recommandé)</h4>
-            <p class="sync-box-desc">Prenez votre smartphone ou tablette et scannez ce QR Code : votre progression s'ouvrira immédiatement dessus !</p>
-            <div class="qrcode-wrapper">
-              <div id="qrcode-container" class="qrcode-box"></div>
-              <span class="qrcode-caption">Contient directement vos données compressées, fonctionne instantanément.</span>
+            <div class="sync-tabs-row">
+              <button id="tab-btn-show-qr" class="btn-outline-sm active" style="flex:1;">📲 Afficher mon QR Code</button>
+              <button id="tab-btn-scan-qr" class="btn-primary" style="flex:1;">📷 Scanner une caméra</button>
+            </div>
+
+            <!-- Vue 1 : Affichage QR Code -->
+            <div id="sync-view-show" class="sync-view-pane active">
+              <p class="sync-box-desc" style="margin-top: 8px;">Affichez ce QR Code sur cet appareil pour le scanner depuis votre autre appareil :</p>
+              <div class="qrcode-wrapper">
+                <div id="qrcode-container" class="qrcode-box"></div>
+                <span class="qrcode-caption">Contient directement vos données compressées, fonctionne instantanément.</span>
+              </div>
+            </div>
+
+            <!-- Vue 2 : Scanner Caméra Intégré -->
+            <div id="sync-view-scan" class="sync-view-pane" style="display: none;">
+              <p class="sync-box-desc" style="margin-top: 8px;">Pointez votre caméra vers le QR Code affiché sur votre autre écran :</p>
+              <div class="scanner-wrapper">
+                <div id="qr-reader" style="width: 100%; max-width: 320px; border-radius: 12px; overflow: hidden; margin: 0 auto;"></div>
+                <button id="btn-stop-camera" class="btn-danger-sm" style="display: none; margin-top: 8px;">Arrêter la caméra</button>
+              </div>
             </div>
           </div>
 

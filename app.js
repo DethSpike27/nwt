@@ -213,44 +213,51 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${baseUrl}#import=${encodedData}`;
   }
 
+  function applyImportData(encoded) {
+    try {
+      let jsonStr = '';
+      if (typeof LZString !== 'undefined') {
+        jsonStr = LZString.decompressFromEncodedURIComponent(encoded);
+      }
+      if (!jsonStr) {
+        jsonStr = atob(decodeURIComponent(encoded));
+      }
+
+      const data = JSON.parse(jsonStr);
+      if (data) {
+        if (data.p_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(data.p_fr));
+        if (data.p_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(data.p_en));
+        if (data.n_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.n_fr));
+        if (data.n_en) localStorage.setItem('bibleNotes_en', JSON.stringify(data.n_en));
+        if (data.lr_fr) localStorage.setItem('lastReadBook_fr', data.lr_fr);
+        if (data.lr_en) localStorage.setItem('lastReadBook_en', data.lr_en);
+        if (data.plan) {
+          currentPlan = data.plan;
+          localStorage.setItem('biblePlanYears', currentPlan);
+        }
+
+        loadLocalData();
+        refreshAllViews();
+        return true;
+      }
+    } catch (err) {
+      console.error("Import error:", err);
+    }
+    return false;
+  }
+
   function checkUrlForImportData() {
     const hash = window.location.hash;
     if (hash && hash.startsWith('#import=')) {
       const encoded = hash.replace('#import=', '');
-      try {
-        let jsonStr = '';
-        if (typeof LZString !== 'undefined') {
-          jsonStr = LZString.decompressFromEncodedURIComponent(encoded);
-        }
-        if (!jsonStr) {
-          jsonStr = atob(decodeURIComponent(encoded));
-        }
-
-        const data = JSON.parse(jsonStr);
-        if (data) {
-          if (data.p_fr) localStorage.setItem('bibleReadingProgress_fr', JSON.stringify(data.p_fr));
-          if (data.p_en) localStorage.setItem('bibleReadingProgress_en', JSON.stringify(data.p_en));
-          if (data.n_fr) localStorage.setItem('bibleNotes_fr', JSON.stringify(data.n_fr));
-          if (data.n_en) localStorage.setItem('bibleNotes_en', JSON.stringify(data.n_en));
-          if (data.lr_fr) localStorage.setItem('lastReadBook_fr', data.lr_fr);
-          if (data.lr_en) localStorage.setItem('lastReadBook_en', data.lr_en);
-          if (data.plan) {
-            currentPlan = data.plan;
-            localStorage.setItem('biblePlanYears', currentPlan);
-          }
-
-          loadLocalData();
-          refreshAllViews();
-
-          // Nettoyer l'URL
-          history.replaceState(null, null, ' ');
-          alert("✅ Synchronisation réussie ! Toutes vos lectures et notes ont été importées sur cet appareil.");
-        }
-      } catch (err) {
-        console.error("Import error:", err);
+      if (applyImportData(encoded)) {
+        history.replaceState(null, null, ' ');
+        alert("✅ Synchronisation réussie ! Toutes vos lectures et notes ont été importées sur cet appareil.");
       }
     }
   }
+
+  let html5QrScanner = null;
 
   function setupSyncSystem() {
     const syncModal = document.getElementById('sync-modal');
@@ -259,6 +266,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const qrContainer = document.getElementById('qrcode-container');
     const magicUrlInput = document.getElementById('sync-magic-url');
     const copyUrlBtn = document.getElementById('btn-copy-magic-url');
+
+    const tabBtnShow = document.getElementById('tab-btn-show-qr');
+    const tabBtnScan = document.getElementById('tab-btn-scan-qr');
+    const viewShow = document.getElementById('sync-view-show');
+    const viewScan = document.getElementById('sync-view-scan');
+    const stopCameraBtn = document.getElementById('btn-stop-camera');
 
     // Vérifier à l'ouverture de page si l'URL contient des données importées
     checkUrlForImportData();
@@ -282,8 +295,85 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    function stopCamera() {
+      if (html5QrScanner) {
+        html5QrScanner.stop().then(() => {
+          html5QrScanner.clear();
+          html5QrScanner = null;
+          if (stopCameraBtn) stopCameraBtn.style.display = 'none';
+        }).catch(() => {});
+      }
+    }
+
+    function startCamera() {
+      if (typeof Html5Qrcode === 'undefined') {
+        alert("Le module de caméra n'a pas pu être chargé. Vérifiez votre connexion internet.");
+        return;
+      }
+
+      const readerEl = document.getElementById('qr-reader');
+      if (!readerEl) return;
+      readerEl.innerHTML = '';
+
+      html5QrScanner = new Html5Qrcode("qr-reader");
+      const config = { fps: 10, qrbox: { width: 220, height: 220 } };
+
+      html5QrScanner.start(
+        { facingMode: "environment" },
+        config,
+        (decodedText) => {
+          // Succès de lecture
+          stopCamera();
+          let encoded = '';
+          if (decodedText.includes('#import=')) {
+            encoded = decodedText.split('#import=')[1];
+          } else {
+            encoded = decodedText;
+          }
+
+          if (applyImportData(encoded)) {
+            if (syncModal) syncModal.style.display = 'none';
+            alert("✅ Synchronisation réussie via caméra !");
+          } else {
+            alert("Le QR Code scanné ne contient pas de données de progression valides.");
+          }
+        },
+        (errorMessage) => {
+          // scan en cours, rien à faire
+        }
+      ).then(() => {
+        if (stopCameraBtn) stopCameraBtn.style.display = 'block';
+      }).catch((err) => {
+        console.error("Camera error:", err);
+        alert("Impossible d'accéder à la caméra. Vérifiez les autorisations de votre navigateur.");
+      });
+    }
+
+    if (tabBtnShow && tabBtnScan) {
+      tabBtnShow.onclick = () => {
+        tabBtnShow.classList.add('active');
+        tabBtnScan.classList.remove('active');
+        viewShow.style.display = 'block';
+        viewScan.style.display = 'none';
+        stopCamera();
+      };
+
+      tabBtnScan.onclick = () => {
+        tabBtnScan.classList.add('active');
+        tabBtnShow.classList.remove('active');
+        viewShow.style.display = 'none';
+        viewScan.style.display = 'block';
+        startCamera();
+      };
+    }
+
+    if (stopCameraBtn) {
+      stopCameraBtn.onclick = stopCamera;
+    }
+
     if (syncBtn) {
       syncBtn.onclick = () => {
+        tabBtnShow.click();
         renderQrAndUrl();
         syncModal.style.display = 'flex';
       };
@@ -291,6 +381,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (closeBtn) {
       closeBtn.onclick = () => {
+        stopCamera();
         syncModal.style.display = 'none';
       };
     }
