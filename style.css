@@ -176,20 +176,39 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--bg-surface-2);
-  border: 1px solid var(--border-light);
-  color: var(--text-main);
-  padding: 5px 10px;
+  background: var(--bg-surface-2) !important;
+  border: 1px solid var(--border-light) !important;
+  color: var(--text-main) !important;
+  padding: 5px 12px;
   border-radius: var(--radius-full);
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   transition: all 0.2s;
+  box-shadow: var(--shadow-sm);
+  outline: none;
+}
+
+[data-theme="dark"] .auth-btn {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+[data-theme="light"] .auth-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+.auth-btn span {
+  color: inherit !important;
 }
 
 .auth-btn:hover {
-  background: var(--bg-surface-3);
-  border-color: var(--primary);
+  background: var(--bg-surface-3) !important;
+  border-color: var(--primary) !important;
+  transform: translateY(-1px);
 }
 
 .auth-btn img {
