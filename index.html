@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>NWT Bible Tracker — Compagnon Quotidien</title>
+  <meta name="description" content="Compagnon moderne et interactif de lecture de la Bible (NWT) : suivi quotidien, streak, heatmap d'activité, plans de lecture et notes personnelles.">
+  <meta name="theme-color" content="#1e293b">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233b82f6'/><path d='M30 25h40a4 4 0 0 1 4 4v46a4 4 0 0 1-4 4H30a4 4 0 0 1-4-4V29a4 4 0 0 1 4-4z' fill='none' stroke='white' stroke-width='6'/><line x1='50' y1='25' x2='50' y2='79' stroke='white' stroke-width='5'/><circle cx='50' cy='48' r='7' fill='gold'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Header -->
+    <header class="navbar">
+      <div class="nav-brand">
+        <div class="brand-logo">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/>
+            <path d="M6 6h10"/>
+            <path d="M6 10h10"/>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <h1 class="brand-name">NWT Tracker</h1>
+          <span class="brand-tagline" id="brand-tagline">Compagnon d'étude & lecture</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <!-- Streak pill -->
+        <div class="streak-pill" id="header-streak-badge" title="Série de jours consécutifs">
+          <span class="streak-flame">🔥</span>
+          <span class="streak-count" id="header-streak-count">0</span>
+          <span class="streak-label" id="header-streak-label">j</span>
+        </div>
+
+        <!-- Language switcher -->
+        <div class="lang-toggle-group">
+          <button id="btn-lang-fr" class="btn-lang active" data-lang="fr">FR</button>
+          <button id="btn-lang-en" class="btn-lang" data-lang="en">EN</button>
+        </div>
+
+        <!-- Theme toggle -->
+        <button id="theme-toggle-btn" class="icon-btn" aria-label="Basculer le thème" title="Thème clair / sombre">
+          <span id="theme-icon">🌙</span>
+        </button>
+
+        <!-- Backup button -->
+        <button id="data-drawer-btn" class="icon-btn" aria-label="Gestion des données" title="Sauvegarde & Paramètres">
+          ⚙️
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="subnav">
+      <button class="nav-tab active" data-tab="reading">
+        <span class="tab-icon">📖</span>
+        <span class="tab-text" id="tab-label-reading">Lecture</span>
+      </button>
+      <button class="nav-tab" data-tab="library">
+        <span class="tab-icon">📚</span>
+        <span class="tab-text" id="tab-label-library">Bibliothèque</span>
+      </button>
+      <button class="nav-tab" data-tab="stats">
+        <span class="tab-icon">📊</span>
+        <span class="tab-text" id="tab-label-stats">Statistiques</span>
+      </button>
+      <button class="nav-tab" data-tab="notes">
+        <span class="tab-icon">📝</span>
+        <span class="tab-text" id="tab-label-notes">Mes Notes</span>
+        <span class="notes-count-badge" id="notes-badge" style="display:none;">0</span>
+      </button>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="main-content">
+      
+      <!-- ==================== TAB 1 : DASHBOARD LECTURE ==================== -->
+      <section id="tab-reading-content" class="tab-pane active">
+        <!-- Hero Card : Continuer la lecture -->
+        <div class="hero-card" id="hero-reading-card">
+          <div class="hero-header">
+            <span class="hero-badge" id="hero-badge-title">Prochaine étape</span>
+            <span class="hero-estimate" id="hero-estimate-time">⏱️ ~5-7 min</span>
+          </div>
+
+          <div class="hero-body">
+            <div class="hero-portion-info">
+              <h2 class="hero-book-title" id="hero-portion-title">Genèse 1:1 - 2:3</h2>
+              <p class="hero-section-subtitle" id="hero-portion-context">Le Pentateuque • Portion 1</p>
+            </div>
+            <div class="hero-actions">
+              <a href="#" target="_blank" rel="noopener noreferrer" class="btn-primary" id="hero-read-btn">
+                <span>Lire sur JW.org</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </a>
+              <button class="btn-outline" id="hero-mark-btn" title="Marquer comme lu">
+                <span class="mark-icon">✓</span>
+                <span id="hero-mark-text">Marquer comme lu</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-footer">
+            <div class="hero-mini-progress">
+              <div class="hero-progress-track">
+                <div class="hero-progress-fill" id="hero-progress-fill" style="width: 0%;"></div>
+              </div>
+              <span class="hero-progress-text" id="hero-progress-label">0% de la Bible</span>
+            </div>
+            <button class="btn-ghost-sm" id="hero-open-book-btn">Voir le livre →</button>
+          </div>
+        </div>
+
+        <!-- Quick Stats & Goals Ribbon -->
+        <div class="stats-ribbon">
+          <!-- Stat 1 : Plan & Rythme -->
+          <div class="stat-card">
+            <div class="stat-card-header">
+              <span class="stat-icon-wrap" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;">🎯</span>
+              <span class="stat-card-title" id="stat-plan-title">Objectif</span>
+            </div>
+            <div class="stat-plan-selector-row">
+              <select id="reading-plan-select" class="custom-select" aria-label="Choisir un plan de lecture">
+                <option value="1">Plan 1 an (~3 portions/j)</option>
+                <option value="2">Plan 2 ans (~1.5 portions/j)</option>
+                <option value="3" selected>Plan 3 ans (1 portion/j)</option>
+              </select>
+            </div>
+            <div class="stat-footer-caption" id="stat-target-eta">Fin estimée : Décembre 2027</div>
+          </div>
+
+          <!-- Stat 2 : Portions lues -->
+          <div class="stat-card">
+            <div class="stat-card-header">
+              <span class="stat-icon-wrap" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">📊</span>
+              <span class="stat-card-title" id="stat-portions-title">Progression</span>
+            </div>
+            <div class="stat-value" id="stat-portions-val">0 <span class="stat-sub">/ 1152</span></div>
+            <div class="stat-footer-caption" id="stat-portions-remaining">1152 portions restantes</div>
+          </div>
+
+          <!-- Stat 3 : Série / Streak -->
+          <div class="stat-card">
+            <div class="stat-card-header">
+              <span class="stat-icon-wrap" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;">🔥</span>
+              <span class="stat-card-title" id="stat-streak-title">Régularité</span>
+            </div>
+            <div class="stat-value" id="stat-streak-val">0 <span class="stat-sub">jours</span></div>
+            <div class="stat-footer-caption" id="stat-streak-status">Lecture aujourd'hui en attente</div>
+          </div>
+
+          <!-- Stat 4 : Ce mois-ci -->
+          <div class="stat-card">
+            <div class="stat-card-header">
+              <span class="stat-icon-wrap" style="background: rgba(139, 92, 246, 0.15); color: #8b5cf6;">📅</span>
+              <span class="stat-card-title" id="stat-month-title">Ce mois-ci</span>
+            </div>
+            <div class="stat-value" id="stat-month-val">0 <span class="stat-sub">portions</span></div>
+            <div class="stat-footer-caption" id="stat-month-speed">Moyenne : 0.0 / jour</div>
+          </div>
+        </div>
+
+        <!-- Heatmap d'activité annuelle (Style GitHub) -->
+        <div class="dashboard-section card-box">
+          <div class="section-header-row">
+            <div>
+              <h3 class="section-heading" id="heatmap-heading">🗓️ Calendrier d'Activité</h3>
+              <p class="section-subtext" id="heatmap-subtext">Vos lectures sur les 365 derniers jours</p>
+            </div>
+            <div class="heatmap-legend">
+              <span class="legend-label" id="legend-less">Moins</span>
+              <span class="legend-dot lvl-0"></span>
+              <span class="legend-dot lvl-1"></span>
+              <span class="legend-dot lvl-2"></span>
+              <span class="legend-dot lvl-3"></span>
+              <span class="legend-label" id="legend-more">Plus</span>
+            </div>
+          </div>
+          <div class="heatmap-wrapper">
+            <div class="heatmap-grid" id="heatmap-grid">
+              <!-- Cellules de la Heatmap générées par JS -->
+            </div>
+          </div>
+          <div class="heatmap-tooltip" id="heatmap-tooltip"></div>
+        </div>
+
+        <!-- Répartition par grandes sections de la Bible -->
+        <div class="dashboard-section card-box">
+          <div class="section-header-row">
+            <div>
+              <h3 class="section-heading" id="sections-heading">📑 Progression par Ensembles</h3>
+              <p class="section-subtext" id="sections-subtext">Loi, Histoire, Poésie, Prophètes, Évangiles, Épîtres</p>
+            </div>
+          </div>
+          <div class="sections-overview-grid" id="sections-overview-grid">
+            <!-- Rempli par JavaScript -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2 : BIBLIOTHÈQUE COMPLÈTE ==================== -->
+      <section id="tab-library-content" class="tab-pane">
+        <!-- Recherche et Filtres -->
+        <div class="library-toolbar card-box">
+          <div class="search-input-wrapper">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="bible-search-input" class="search-input" placeholder="Rechercher un livre, une portion (ex: Genèse, Luc 4, Psaumes)..." autocomplete="off">
+            <button id="search-clear-btn" class="search-clear-btn" style="display:none;" title="Effacer">✕</button>
+          </div>
+
+          <div class="filter-pills" id="filter-pills">
+            <button class="filter-pill active" data-filter="all">Tous (66)</button>
+            <button class="filter-pill" data-filter="hebrew">Écritures Hébraïques (39)</button>
+            <button class="filter-pill" data-filter="greek">Écritures Grecques (27)</button>
+            <button class="filter-pill" data-filter="completed">Terminés</button>
+            <button class="filter-pill" data-filter="in_progress">En cours</button>
+            <button class="filter-pill" data-filter="not_started">Non commencés</button>
+          </div>
+        </div>
+
+        <!-- Vue Grille des Livres par groupe -->
+        <div id="library-groups-container" class="library-groups-container">
+          <!-- Injecté par JavaScript -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3 : STATISTIQUES & SUCCÈS ==================== -->
+      <section id="tab-stats-content" class="tab-pane">
+        <div class="stats-page-grid">
+          <!-- Carte Grands Chiffres -->
+          <div class="card-box stats-hero-box">
+            <h3 class="section-heading" id="stats-overview-title">📊 Synthèse de Progression</h3>
+            <div class="big-numbers-row">
+              <div class="big-num-card">
+                <span class="big-num-val" id="stats-total-pct">0%</span>
+                <span class="big-num-lbl" id="stats-total-lbl">Bible globale</span>
+              </div>
+              <div class="big-num-card">
+                <span class="big-num-val" id="stats-ot-pct">0%</span>
+                <span class="big-num-lbl" id="stats-ot-lbl">Ancien Testament</span>
+              </div>
+              <div class="big-num-card">
+                <span class="big-num-val" id="stats-nt-pct">0%</span>
+                <span class="big-num-lbl" id="stats-nt-lbl">Nouveau Testament</span>
+              </div>
+              <div class="big-num-card">
+                <span class="big-num-val" id="stats-books-done">0/66</span>
+                <span class="big-num-lbl" id="stats-books-lbl">Livres achevés</span>
+              </div>
+            </div>
+
+            <!-- Projections de fin -->
+            <div class="projection-banner" id="projection-banner">
+              <span class="proj-icon">🔮</span>
+              <div class="proj-text">
+                <strong id="proj-main-text">Projection de fin</strong>
+                <p id="proj-sub-text">Au rythme actuel de votre plan, vous aurez achevé la lecture complète en ...</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Badges & Succès Débloqués -->
+          <div class="card-box badges-box">
+            <div class="section-header-row">
+              <div>
+                <h3 class="section-heading" id="badges-heading">🏆 Succès & Jalons</h3>
+                <p class="section-subtext" id="badges-subtext">Célébrez vos étapes régulières de méditation</p>
+              </div>
+              <span class="badge-count-pill" id="unlocked-badges-count">0 / 8</span>
+            </div>
+            <div class="badges-grid" id="badges-grid">
+              <!-- Injecté par JavaScript -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4 : MES NOTES & FAVORIS ==================== -->
+      <section id="tab-notes-content" class="tab-pane">
+        <div class="card-box notes-toolbar">
+          <div class="section-header-row" style="margin-bottom: 0;">
+            <div>
+              <h3 class="section-heading" id="notes-heading">📝 Mes Notes & Versets Clés</h3>
+              <p class="section-subtext" id="notes-subtext">Toutes vos réflexions et favoris associés à vos portions de lecture</p>
+            </div>
+          </div>
+          <div class="notes-filter-row">
+            <input type="text" id="notes-search-input" class="search-input" placeholder="Filtrer dans mes notes..." autocomplete="off">
+          </div>
+        </div>
+
+        <div id="notes-list-container" class="notes-list-container">
+          <!-- Rempli par JavaScript -->
+        </div>
+      </section>
+
+      <!-- ==================== VUE DÉTAIL D'UN LIVRE ==================== -->
+      <section id="book-detail-view" class="book-detail-view" style="display: none;">
+        <div class="detail-header-card card-box">
+          <div class="detail-top-nav">
+            <button id="book-detail-back-btn" class="btn-ghost">
+              <span class="arrow-back">←</span>
+              <span id="detail-back-text">Retour</span>
+            </button>
+            <div class="book-prev-next-group">
+              <button id="detail-prev-book-btn" class="btn-outline-sm" title="Livre précédent">← Précédent</button>
+              <button id="detail-next-book-btn" class="btn-outline-sm" title="Livre suivant">Suivant →</button>
+            </div>
+          </div>
+
+          <div class="detail-book-hero">
+            <div class="book-identity">
+              <span class="book-group-tag" id="detail-group-tag">Le Pentateuque</span>
+              <h2 class="book-main-title" id="detail-book-title">Genèse</h2>
+              <p class="book-meta-info" id="detail-book-meta">50 chapitres • 1,533 versets • 53 portions</p>
+            </div>
+            
+            <div class="book-progress-radial-box">
+              <div class="progress-bar-container" style="height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; background: var(--bg-surface-2);">
+                <div id="detail-progress-bar" style="height: 100%; width: 0%; background: var(--accent-gradient); border-radius: 6px; transition: width 0.3s ease;"></div>
+              </div>
+              <div class="detail-progress-caption">
+                <span id="detail-progress-text">0 / 53 portions (0%)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grille des portions du livre -->
+        <div class="card-box" style="margin-top: 16px;">
+          <div class="section-header-row">
+            <div>
+              <h3 class="section-heading" id="detail-portions-heading">Portions du livre</h3>
+              <p class="section-subtext" id="detail-portions-subtext">Cochez vos lectures quotidiennes et ajoutez des notes de méditation</p>
+            </div>
+            <div class="portions-quick-actions">
+              <button id="btn-mark-all-book" class="btn-ghost-sm">Tout cocher</button>
+            </div>
+          </div>
+
+          <div id="book-portions-grid" class="portions-cards-grid">
+            <!-- Portions injectées par JavaScript -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Modal Note / Favori -->
+    <div id="note-modal" class="modal-overlay" style="display: none;">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title" id="modal-portion-title">Note pour Genèse 1:1 - 2:3</h3>
+            <span class="modal-subtitle" id="modal-portion-subtitle">Méditation & versets marquants</span>
+          </div>
+          <button id="modal-close-btn" class="modal-close-btn" aria-label="Fermer">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="modal-note-favorite-checkbox">
+              <input type="checkbox" id="modal-note-favorite-checkbox" class="custom-checkbox">
+              <span id="modal-fav-label">⭐ Ajouter aux portions favorites</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-note-text" id="modal-textarea-label">Notes personnelles :</label>
+            <textarea id="modal-note-text" class="modal-textarea" rows="5" placeholder="Écrivez vos pensées, points d'intérêt ou applications pratiques..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="modal-delete-note-btn" class="btn-danger-sm" style="display: none;">Supprimer</button>
+          <div class="modal-footer-right">
+            <button id="modal-cancel-btn" class="btn-ghost">Annuler</button>
+            <button id="modal-save-note-btn" class="btn-primary">Enregistrer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drawer Sauvegarde / Paramètres -->
+    <div id="settings-drawer" class="modal-overlay" style="display: none;">
+      <div class="modal-card drawer-card">
+        <div class="modal-header">
+          <h3 class="modal-title" id="settings-drawer-title">⚙️ Sauvegarde & Préférences</h3>
+          <button id="drawer-close-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <!-- Exporter / Importer -->
+          <div class="drawer-section">
+            <h4 class="drawer-subtitle" id="backup-subtitle">📦 Sauvegarde des données</h4>
+            <p class="drawer-text" id="backup-text">Téléchargez un fichier JSON contenant votre progression, vos dates de lecture, streaks et notes personnelles.</p>
+            <div class="drawer-buttons-row">
+              <button id="btn-export-json" class="btn-outline">
+                <span>⬇️ Exporter (Backup)</span>
+              </button>
+              <button id="btn-import-json" class="btn-outline">
+                <span>⬆️ Importer (Restaurer)</span>
+              </button>
+              <input type="file" id="import-json-file" accept=".json" style="display: none;">
+            </div>
+            <div id="backup-notification" class="notification-box" style="display: none;"></div>
+          </div>
+
+          <!-- Réinitialisation sécurisée -->
+          <div class="drawer-section danger-zone">
+            <h4 class="drawer-subtitle danger-text" id="danger-subtitle">⚠️ Réinitialisation</h4>
+            <p class="drawer-text" id="danger-text">Remet à zéro la progression pour la langue sélectionnée.</p>
+            <button id="btn-reset-data" class="btn-danger-sm">Réinitialiser la progression</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Scripts -->
+  <script src="bible-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
